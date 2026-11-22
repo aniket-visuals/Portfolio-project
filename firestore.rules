@@ -2,12 +2,88 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Global default-deny safety net
     match /{document=**} {
-      // Anyone can read the portfolio data
-      allow read: if true;
-      
-      // Only the admin email can write
-      allow write: if request.auth != null && request.auth.token.email == 'aniketrajcargal123@gmail.com';
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'aniketrajcargal123@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPortfolioData(data) {
+      return data.keys().hasAll(['saas', 'longform', 'shortform', 'testimonials'])
+        && data.keys().hasOnly(['saas', 'longform', 'shortform', 'testimonials'])
+        && data.saas is list && data.saas.size() <= 100
+        && data.longform is list && data.longform.size() <= 100
+        && data.shortform is list && data.shortform.size() <= 100
+        && data.testimonials is list && data.testimonials.size() <= 100;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll([
+          'type', 'visitorId', 'sessionId', 'isReturning', 'path', 'referrer',
+          'device', 'os', 'browser', 'timezone', 'language',
+          'screenWidth', 'screenHeight', 'label', 'targetUrl', 'durationSec', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'type', 'visitorId', 'sessionId', 'isReturning', 'path', 'referrer',
+          'device', 'os', 'browser', 'timezone', 'language',
+          'screenWidth', 'screenHeight', 'label', 'targetUrl', 'durationSec', 'createdAt'
+        ])
+        && data.type in ['pageview', 'section_view', 'click', 'engagement']
+        && data.visitorId is string && data.visitorId.size() >= 4 && data.visitorId.size() <= 64 && data.visitorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.sessionId is string && data.sessionId.size() >= 4 && data.sessionId.size() <= 64 && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.isReturning is bool
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 120
+        && data.referrer is string && data.referrer.size() <= 100
+        && data.device in ['Desktop', 'Mobile', 'Tablet']
+        && data.os in ['macOS', 'Windows', 'iOS', 'Android', 'Linux', 'Other']
+        && data.browser in ['Chrome', 'Safari', 'Firefox', 'Edge', 'Other']
+        && data.timezone is string && data.timezone.size() <= 64
+        && data.language is string && data.language.size() <= 24
+        && data.screenWidth is number && data.screenWidth >= 0 && data.screenWidth <= 10000
+        && data.screenHeight is number && data.screenHeight >= 0 && data.screenHeight <= 10000
+        && data.label is string && data.label.size() <= 120
+        && data.targetUrl is string && data.targetUrl.size() <= 240
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 14400
+        && data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Portfolio content: public single-doc reads, admin-only writes
+    match /portfolio/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && isValidPortfolioData(incoming());
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // Analytics events: public validated append-only creates, admin-only reads & deletes
+    match /analytics_events/{eventId} {
+      allow get: if isAdmin() && isValidId(eventId);
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(eventId);
     }
   }
 }

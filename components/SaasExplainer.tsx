@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usePortfolioData, VideoItem } from '../hooks/usePortfolioData';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 
@@ -64,7 +65,7 @@ const VideoCard: React.FC<{ item: VideoItem }> = ({ item }) => {
 
 const SaasExplainer: React.FC = () => {
     const { data } = usePortfolioData();
-    const ITEMS = data.saas;
+    const ITEMS = (data.saas || []).slice(0, 4);
 
     return (
         <section id="saas-explainer" className="py-10 px-4">
@@ -79,9 +80,9 @@ const SaasExplainer: React.FC = () => {
                     ))}
                 </div>
                 <div className="text-center mt-12">
-                    <a href="#showreel" className="px-6 py-3 rounded-full text-[10px] font-bold inline-flex items-center gap-2 hover-trigger btn-liquid-secondary">
+                    <Link to="/edits/saas-explainer" className="px-6 py-3 rounded-full text-[10px] font-bold inline-flex items-center gap-2 hover-trigger btn-liquid-secondary">
                         Explore More Edits <ArrowRight className="w-3 h-3" />
-                    </a>
+                    </Link>
                 </div>
             </div>
         </section>

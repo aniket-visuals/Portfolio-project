@@ -1,18 +1,95 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { auth } from '../firebase';
-import { signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged, User } from 'firebase/auth';
-import { usePortfolioData, PortfolioData, VideoItem } from '../hooks/usePortfolioData';
+import {
+    signInWithPopup,
+    GoogleAuthProvider,
+    signOut,
+    onAuthStateChanged,
+    User,
+} from 'firebase/auth';
+import {
+    Menu,
+    Save,
+    RotateCcw,
+    CheckCircle2,
+    AlertCircle,
+    Loader2,
+    ArrowLeft,
+    ShieldAlert,
+    Lock,
+    X,
+} from 'lucide-react';
+import {
+    usePortfolioData,
+    PortfolioData,
+    VideoItem,
+    TestimonialItem,
+} from '../hooks/usePortfolioData';
+import { useAnalyticsData } from '../hooks/useAnalyticsData';
+import AdminSidebar, {
+    AdminCategory,
+    ContentCategory,
+    CATEGORY_META,
+} from './admin/AdminSidebar';
+import VideoCategoryEditor from './admin/VideoCategoryEditor';
+import ShortFormEditor from './admin/ShortFormEditor';
+import TestimonialsEditor from './admin/TestimonialsEditor';
+import OverviewPanel from './admin/OverviewPanel';
+import AnalyticsPanel from './admin/AnalyticsPanel';
+
+const ADMIN_EMAIL = 'aniketrajcargal123@gmail.com';
+const LOGO_URL =
+    'https://res.cloudinary.com/df5rgwdng/image/upload/v1787059763/Logo_Dark_sfcl1j.png';
+
+interface ToastMessage {
+    type: 'success' | 'error' | 'info';
+    text: string;
+}
 
 const Admin: React.FC = () => {
     const [user, setUser] = useState<User | null>(null);
+    const [authReady, setAuthReady] = useState(false);
+    const [authError, setAuthError] = useState<string | null>(null);
+    const [signingIn, setSigningIn] = useState(false);
+
     const { data, loading, updateData } = usePortfolioData();
+    const isAuthorizedAdmin = Boolean(user && user.email === ADMIN_EMAIL);
+    const {
+        events: analyticsEvents,
+        loading: analyticsLoading,
+        error: analyticsError,
+        clearing: analyticsClearing,
+        clearAllEvents,
+        recordTestVisit,
+    } = useAnalyticsData(isAuthorizedAdmin);
+
+    const analyticsSummary = useMemo(() => {
+        const pvs = analyticsEvents.filter((ev) => ev.type === 'pageview');
+        const unique = new Set(pvs.map((ev) => ev.visitorId)).size;
+        return { totalViews: pvs.length, uniqueVisitors: unique };
+    }, [analyticsEvents]);
+
     const [editData, setEditData] = useState<PortfolioData | null>(null);
     const [saving, setSaving] = useState(false);
-    const [activeTab, setActiveTab] = useState<'saas' | 'longform' | 'shortform' | 'testimonials'>('saas');
+    const [activeCategory, setActiveCategory] = useState<AdminCategory>('saas');
+    const [mobileNavOpen, setMobileNavOpen] = useState(false);
+    const [toast, setToast] = useState<ToastMessage | null>(null);
+    const [logoError, setLogoError] = useState(false);
+
+    const showToast = useCallback((type: ToastMessage['type'], text: string) => {
+        setToast({ type, text });
+    }, []);
+
+    useEffect(() => {
+        if (!toast) return;
+        const timer = setTimeout(() => setToast(null), 4000);
+        return () => clearTimeout(timer);
+    }, [toast]);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
             setUser(currentUser);
+            setAuthReady(true);
         });
         return () => unsubscribe();
     }, []);
@@ -23,69 +100,195 @@ const Admin: React.FC = () => {
         }
     }, [data, editData, loading]);
 
+    const hasUnsavedChanges = useMemo(() => {
+        if (!editData || !data) return false;
+        return JSON.stringify(editData) !== JSON.stringify(data);
+    }, [editData, data]);
+
+    const handleSave = useCallback(async () => {
+        if (!editData || saving) return;
+        setSaving(true);
+        try {
+            await updateData(editData);
+            showToast('success', 'Changes saved to Firestore.');
+        } catch (error) {
+            console.error('Error saving data', error);
+            showToast('error', 'Failed to save changes. Check your permissions.');
+        } finally {
+            setSaving(false);
+        }
+    }, [editData, saving, updateData, showToast]);
+
+    // Support Cmd/Ctrl + S shortcut when editing
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                if (hasUnsavedChanges && !saving) {
+                    handleSave();
+                }
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [hasUnsavedChanges, saving, handleSave]);
+
+    const handleDiscard = () => {
+        if (!data) return;
+        setEditData(JSON.parse(JSON.stringify(data)));
+        showToast('info', 'Unsaved changes discarded.');
+    };
+
     const handleLogin = async () => {
+        setAuthError(null);
+        setSigningIn(true);
         const provider = new GoogleAuthProvider();
         try {
             await signInWithPopup(auth, provider);
         } catch (error) {
-            console.error("Error signing in", error);
-            alert("Error signing in");
+            console.error('Error signing in', error);
+            setAuthError('Sign-in was cancelled or failed. Please try again.');
+        } finally {
+            setSigningIn(false);
         }
     };
 
     const handleLogout = async () => {
         await signOut(auth);
+        setEditData(null);
     };
 
-    const handleSave = async () => {
-        if (!editData) return;
-        setSaving(true);
-        try {
-            await updateData(editData);
-            alert("Changes saved successfully!");
-        } catch (error) {
-            console.error("Error saving data", error);
-            alert("Error saving data. Ensure you have permissions.");
-        }
-        setSaving(false);
-    };
-
-    if (loading) {
-        return <div className="min-h-screen bg-[#050505] text-white flex items-center justify-center">Loading...</div>;
-    }
-
-    if (!user) {
+    // Loading Workspace Skeleton
+    if (loading || !authReady) {
         return (
-            <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center p-4">
-                <h1 className="text-3xl font-bold mb-6">Admin Login</h1>
-                <button 
-                    onClick={handleLogin}
-                    className="bg-primary text-black px-6 py-3 rounded-lg font-bold hover:bg-primary/90 transition-colors"
-                >
-                    Sign in with Google
-                </button>
-                <div className="mt-8 text-sm text-gray-500">
-                    <a href="/" className="hover:text-white transition-colors">← Back to Portfolio</a>
+            <div className="h-screen bg-[#050505] text-white flex font-['Plus_Jakarta_Sans']">
+                <div className="hidden lg:flex w-[268px] bg-[#09090B] border-r border-white/[0.08] flex-col p-5 space-y-6">
+                    <div className="h-8 w-36 bg-white/[0.06] rounded-lg" />
+                    <div className="space-y-2.5 pt-2">
+                        <div className="h-9 bg-white/[0.05] rounded-lg" />
+                        <div className="h-9 bg-white/[0.04] rounded-lg" />
+                        <div className="h-9 bg-white/[0.04] rounded-lg" />
+                        <div className="h-9 bg-white/[0.04] rounded-lg" />
+                    </div>
+                </div>
+                <div className="flex-1 flex flex-col">
+                    <div className="h-16 border-b border-white/[0.08] px-8 flex items-center justify-between">
+                        <div className="h-5 w-44 bg-white/[0.06] rounded" />
+                        <div className="h-9 w-28 bg-white/[0.06] rounded-lg" />
+                    </div>
+                    <div className="flex-1 p-8 max-w-5xl w-full mx-auto space-y-5">
+                        <div className="h-8 w-56 bg-white/[0.06] rounded" />
+                        <div className="h-44 bg-[#0B0B0D] border border-white/[0.06] rounded-xl" />
+                        <div className="h-44 bg-[#0B0B0D] border border-white/[0.06] rounded-xl" />
+                    </div>
                 </div>
             </div>
         );
     }
 
-    if (user.email !== 'aniketrajcargal123@gmail.com') {
+    // Sign-In Screen
+    if (!user) {
         return (
-            <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center p-4 text-center">
-                <h1 className="text-3xl font-bold mb-4 text-red-500">Access Denied</h1>
-                <p className="text-gray-400 mb-8 max-w-md">
-                    You do not have permission to view or edit this dashboard. You are logged in as <strong>{user.email}</strong>.
-                </p>
-                <button 
-                    onClick={handleLogout}
-                    className="bg-white/10 text-white px-6 py-3 rounded-lg font-bold hover:bg-white/20 transition-colors mb-4"
-                >
-                    Sign out
-                </button>
-                <div className="text-sm text-gray-500">
-                    <a href="/" className="hover:text-white transition-colors">← Back to Portfolio</a>
+            <div className="min-h-screen bg-[#050505] text-white flex items-center justify-center p-6 font-['Plus_Jakarta_Sans']">
+                <div className="w-full max-w-md bg-[#0B0B0D] border border-white/[0.08] rounded-2xl p-8 space-y-7">
+                    <div className="space-y-4">
+                        <div className="w-12 h-12 rounded-full bg-[#121215] border border-white/[0.12] flex items-center justify-center overflow-hidden">
+                            {!logoError ? (
+                                <img
+                                    src={LOGO_URL}
+                                    alt="Editors Hub"
+                                    referrerPolicy="no-referrer"
+                                    onError={() => setLogoError(true)}
+                                    className="w-full h-full object-cover"
+                                />
+                            ) : (
+                                <Lock className="w-5 h-5 text-[#fcb632]" />
+                            )}
+                        </div>
+                        <div className="space-y-1.5">
+                            <h1 className="text-2xl font-semibold tracking-tight text-white font-['Bricolage_Grotesque']">
+                                Portfolio Admin
+                            </h1>
+                            <p className="text-sm text-zinc-400">
+                                Sign in with your authorized Google account to manage portfolio videos and client testimonials.
+                            </p>
+                        </div>
+                    </div>
+
+                    {authError && (
+                        <div
+                            role="alert"
+                            className="flex items-start gap-2.5 p-3.5 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-300"
+                        >
+                            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                            <span>{authError}</span>
+                        </div>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={handleLogin}
+                        disabled={signingIn}
+                        className="w-full inline-flex items-center justify-center gap-2.5 bg-[#fcb632] hover:bg-[#f5aa1e] disabled:opacity-60 text-[#050505] px-5 py-3 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcb632]/70"
+                    >
+                        {signingIn ? (
+                            <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <span>Signing in...</span>
+                            </>
+                        ) : (
+                            <span>Continue with Google</span>
+                        )}
+                    </button>
+
+                    <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between text-xs text-zinc-500">
+                        <a
+                            href="/"
+                            className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors"
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span>Back to Portfolio</span>
+                        </a>
+                        <span>Editors Hub CMS</span>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    // Access Denied Screen
+    if (user.email !== ADMIN_EMAIL) {
+        return (
+            <div className="min-h-screen bg-[#050505] text-white flex items-center justify-center p-6 font-['Plus_Jakarta_Sans']">
+                <div className="w-full max-w-md bg-[#0B0B0D] border border-white/[0.08] rounded-2xl p-8 space-y-6 text-center">
+                    <div className="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto">
+                        <ShieldAlert className="w-5 h-5 text-red-400" />
+                    </div>
+                    <div className="space-y-2">
+                        <h1 className="text-2xl font-semibold tracking-tight text-white font-['Bricolage_Grotesque']">
+                            Access Denied
+                        </h1>
+                        <p className="text-sm text-zinc-400 leading-relaxed">
+                            Your account{' '}
+                            <span className="text-zinc-200 font-medium">{user.email}</span>{' '}
+                            does not have permission to edit this portfolio.
+                        </p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="flex-1 bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1] text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
+                        >
+                            Sign Out
+                        </button>
+                        <a
+                            href="/"
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#fcb632] hover:bg-[#f5aa1e] text-[#050505] px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
+                        >
+                            Back to Portfolio
+                        </a>
+                    </div>
                 </div>
             </div>
         );
@@ -93,247 +296,395 @@ const Admin: React.FC = () => {
 
     if (!editData) return null;
 
-    const updateSaas = (index: number, field: keyof VideoItem, value: string) => {
-        const newData = { ...editData };
-        newData.saas = [...newData.saas];
-        newData.saas[index] = { ...newData.saas[index], [field]: value };
-        setEditData(newData);
+    // Immutable Array Helpers
+    const moveItem = <T,>(list: T[], from: number, to: number): T[] => {
+        if (to < 0 || to >= list.length) return list;
+        const copy = [...list];
+        const [moved] = copy.splice(from, 1);
+        copy.splice(to, 0, moved);
+        return copy;
     };
 
-    const updateLongForm = (index: number, field: keyof VideoItem, value: string) => {
-        const newData = { ...editData };
-        newData.longform = [...newData.longform];
-        newData.longform[index] = { ...newData.longform[index], [field]: value };
-        setEditData(newData);
-    };
-
-        const updateTestimonial = (index: number, field: keyof typeof editData.testimonials[0], value: string) => {
-        const newData = { ...editData };
-        newData.testimonials = [...newData.testimonials];
-        newData.testimonials[index] = { ...newData.testimonials[index], [field]: value };
-        setEditData(newData);
-    };
-
-    const addTestimonial = () => {
-        const newData = { ...editData };
-        if (!newData.testimonials) newData.testimonials = [];
-        newData.testimonials.push({ quote: '', author: 'New Client', role: 'Role', image: '', proofImage: '' });
-        setEditData(newData);
-    };
-
-    const removeTestimonial = (index: number) => {
-        const newData = { ...editData };
-        newData.testimonials.splice(index, 1);
-        setEditData(newData);
-    };
-
-    const updateShortForm = (index: number, value: string) => {
-        const newData = { ...editData };
-        newData.shortform[index] = value;
-        setEditData(newData);
+    // SaaS & Long Form handlers
+    const updateVideoItem = (
+        section: 'saas' | 'longform',
+        index: number,
+        field: keyof VideoItem,
+        value: string
+    ) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            const nextList = [...prev[section]];
+            nextList[index] = { ...nextList[index], [field]: value };
+            return { ...prev, [section]: nextList };
+        });
     };
 
     const addVideoItem = (section: 'saas' | 'longform') => {
-        const newData = { ...editData };
-        newData[section].push({ videoId: '', title: 'New Video', description: '', projectUrl: '#' });
-        setEditData(newData);
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                [section]: [
+                    ...prev[section],
+                    { videoId: '', title: '', description: '', projectUrl: '#' },
+                ],
+            };
+        });
     };
 
     const removeVideoItem = (section: 'saas' | 'longform', index: number) => {
-        const newData = { ...editData };
-        newData[section].splice(index, 1);
-        setEditData(newData);
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                [section]: prev[section].filter((_, i) => i !== index),
+            };
+        });
+    };
+
+    const moveVideoItem = (
+        section: 'saas' | 'longform',
+        fromIndex: number,
+        toIndex: number
+    ) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                [section]: moveItem(prev[section], fromIndex, toIndex),
+            };
+        });
+    };
+
+    // Short Form handlers
+    const updateShortForm = (index: number, value: string) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            const nextList = [...prev.shortform];
+            nextList[index] = value;
+            return { ...prev, shortform: nextList };
+        });
     };
 
     const addShortForm = () => {
-        const newData = { ...editData };
-        newData.shortform.push("");
-        setEditData(newData);
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return { ...prev, shortform: [...prev.shortform, ''] };
+        });
     };
 
     const removeShortForm = (index: number) => {
-        const newData = { ...editData };
-        newData.shortform.splice(index, 1);
-        setEditData(newData);
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                shortform: prev.shortform.filter((_, i) => i !== index),
+            };
+        });
     };
 
+    const moveShortForm = (fromIndex: number, toIndex: number) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                shortform: moveItem(prev.shortform, fromIndex, toIndex),
+            };
+        });
+    };
+
+    // Testimonials handlers
+    const updateTestimonial = (
+        index: number,
+        field: keyof TestimonialItem,
+        value: string
+    ) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            const nextList = [...(prev.testimonials || [])];
+            nextList[index] = { ...nextList[index], [field]: value };
+            return { ...prev, testimonials: nextList };
+        });
+    };
+
+    const addTestimonial = () => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            const current = prev.testimonials || [];
+            return {
+                ...prev,
+                testimonials: [
+                    { quote: '', author: '', role: '', image: '', proofImage: '' },
+                    ...current,
+                ],
+            };
+        });
+    };
+
+    const removeTestimonial = (index: number) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                testimonials: (prev.testimonials || []).filter((_, i) => i !== index),
+            };
+        });
+    };
+
+    const moveTestimonial = (fromIndex: number, toIndex: number) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                testimonials: moveItem(prev.testimonials || [], fromIndex, toIndex),
+            };
+        });
+    };
+
+    const handleQuickAdd = (category: ContentCategory) => {
+        setActiveCategory(category);
+        if (category === 'saas' || category === 'longform') {
+            addVideoItem(category);
+        } else if (category === 'shortform') {
+            addShortForm();
+        } else {
+            addTestimonial();
+        }
+    };
+
+    const activeBreadcrumb =
+        activeCategory === 'overview'
+            ? 'Overview'
+            : activeCategory === 'analytics'
+            ? 'Analytics'
+            : CATEGORY_META[activeCategory].label;
+
+    const activeMetaCount =
+        activeCategory === 'overview'
+            ? `${
+                  (editData.saas?.length || 0) +
+                  (editData.longform?.length || 0) +
+                  (editData.shortform?.length || 0) +
+                  (editData.testimonials?.length || 0)
+              } items`
+            : activeCategory === 'analytics'
+            ? `${analyticsSummary.totalViews.toLocaleString()} ${
+                  analyticsSummary.totalViews === 1 ? 'view' : 'views'
+              }`
+            : (() => {
+                  const n =
+                      activeCategory === 'testimonials'
+                          ? editData.testimonials?.length || 0
+                          : editData[activeCategory]?.length || 0;
+                  return `${n} ${n === 1 ? 'item' : 'items'}`;
+              })();
+
     return (
-        <div className="min-h-screen bg-[#050505] text-white p-6 md:p-12 overflow-y-auto">
-            <div className="max-w-4xl mx-auto">
-                <div className="flex justify-between items-center mb-10 border-b border-white/10 pb-6">
-                    <h1 className="text-3xl font-bold font-['Bricolage_Grotesque']">Portfolio Admin</h1>
-                    <div className="flex gap-4 items-center">
-                        <span className="text-sm text-gray-400">{user.email}</span>
-                        <button onClick={handleLogout} className="text-xs bg-white/10 px-3 py-2 rounded hover:bg-white/20">Logout</button>
-                        <a href="/" className="text-xs bg-primary text-black px-4 py-2 rounded font-bold">View Site</a>
+        <div className="h-screen w-full bg-[#050505] text-white flex overflow-hidden font-['Plus_Jakarta_Sans']">
+            {/* Left Categories Sidebar */}
+            <AdminSidebar
+                activeCategory={activeCategory}
+                onSelectCategory={setActiveCategory}
+                data={editData}
+                analyticsViewsCount={analyticsSummary.totalViews}
+                user={user}
+                onLogout={handleLogout}
+                mobileOpen={mobileNavOpen}
+                onCloseMobile={() => setMobileNavOpen(false)}
+            />
+
+            {/* Right Main Workspace */}
+            <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+                {/* Top Header Bar (Breadcrumb + Primary Save Action) */}
+                <header className="h-16 px-4 sm:px-6 lg:px-8 border-b border-white/[0.08] bg-[#08080A]/95 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => setMobileNavOpen(true)}
+                            aria-label="Open categories menu"
+                            className="lg:hidden p-2 -ml-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcb632]/70"
+                        >
+                            <Menu className="w-5 h-5" />
+                        </button>
+
+                        <nav
+                            aria-label="Breadcrumb"
+                            className="flex items-center gap-2 text-sm min-w-0"
+                        >
+                            <span className="text-zinc-500 hidden sm:inline whitespace-nowrap">
+                                Admin
+                            </span>
+                            <span
+                                aria-hidden="true"
+                                className="text-zinc-700 hidden sm:inline"
+                            >
+                                /
+                            </span>
+                            <span className="font-medium text-white truncate">
+                                {activeBreadcrumb}
+                            </span>
+                            <span
+                                aria-hidden="true"
+                                className="text-zinc-700 hidden md:inline"
+                            >
+                                ·
+                            </span>
+                            <span className="text-xs font-mono tabular-nums text-zinc-500 hidden md:inline whitespace-nowrap">
+                                {activeMetaCount}
+                            </span>
+                        </nav>
                     </div>
-                </div>
 
+                    <div className="flex items-center gap-3 shrink-0">
+                        {hasUnsavedChanges && (
+                            <>
+                                <span className="hidden sm:inline text-xs font-medium text-[#fcb632] whitespace-nowrap">
+                                    Unsaved changes
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={handleDiscard}
+                                    disabled={saving}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0 disabled:opacity-40"
+                                >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">Discard</span>
+                                </button>
+                            </>
+                        )}
 
-                {/* Tabs */}
-                <div className="flex flex-wrap gap-2 mb-8 border-b border-white/10 pb-4">
-                    <button 
-                        onClick={() => setActiveTab('saas')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'saas' ? 'bg-primary text-black' : 'bg-white/5 text-gray-300 hover:bg-white/10'}`}
-                    >
-                        SaaS Explainer
-                    </button>
-                    <button 
-                        onClick={() => setActiveTab('longform')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'longform' ? 'bg-primary text-black' : 'bg-white/5 text-gray-300 hover:bg-white/10'}`}
-                    >
-                        Long Form
-                    </button>
-                    <button 
-                        onClick={() => setActiveTab('shortform')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'shortform' ? 'bg-primary text-black' : 'bg-white/5 text-gray-300 hover:bg-white/10'}`}
-                    >
-                        Short Form
-                    </button>
-                    <button 
-                        onClick={() => setActiveTab('testimonials')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'testimonials' ? 'bg-primary text-black' : 'bg-white/5 text-gray-300 hover:bg-white/10'}`}
-                    >
-                        Client Love
-                    </button>
-                </div>
-
-                {activeTab === 'saas' && (
-                    <div className="mb-12">
-                        <div className="flex justify-between items-center mb-6">
-                            <h2 className="text-2xl font-bold text-primary">SaaS Explainer Videos</h2>
-                            <button onClick={() => addVideoItem('saas')} className="bg-white/10 hover:bg-white/20 px-4 py-2 rounded text-sm">+ Add Video</button>
-                        </div>
-                        <div className="space-y-6">
-                            {editData.saas.map((item, index) => (
-                                <div key={index} className="bg-black border border-white/10 p-4 rounded-lg relative">
-                                    <button onClick={() => removeVideoItem('saas', index)} className="absolute top-4 right-4 text-red-500 hover:text-red-400 text-sm">Remove</button>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-                                        <div>
-                                            <label className="block text-xs text-gray-400 mb-1">YouTube Video ID</label>
-                                            <input type="text" value={item.videoId} onChange={e => updateSaas(index, 'videoId', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs text-gray-400 mb-1">Title</label>
-                                            <input type="text" value={item.title} onChange={e => updateSaas(index, 'title', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-xs text-gray-400 mb-1">Description</label>
-                                            <input type="text" value={item.description} onChange={e => updateSaas(index, 'description', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-xs text-gray-400 mb-1">Project Link (Behance, etc)</label>
-                                            <input type="text" value={item.projectUrl} onChange={e => updateSaas(index, 'projectUrl', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+                        {(activeCategory !== 'analytics' || hasUnsavedChanges) && (
+                            <button
+                                type="button"
+                                onClick={handleSave}
+                                disabled={saving || !hasUnsavedChanges}
+                                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcb632]/70 ${
+                                    hasUnsavedChanges
+                                        ? 'bg-[#fcb632] hover:bg-[#f5aa1e] text-[#050505]'
+                                        : 'bg-white/[0.06] text-zinc-500 cursor-not-allowed'
+                                }`}
+                            >
+                                {saving ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        <span>Saving...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Save className="w-4 h-4" />
+                                        <span>{hasUnsavedChanges ? 'Save Changes' : 'Saved'}</span>
+                                    </>
+                                )}
+                            </button>
+                        )}
                     </div>
-                )}
+                </header>
 
-                {activeTab === 'longform' && (
-                    <div className="mb-12">
-                        <div className="flex justify-between items-center mb-6">
-                            <h2 className="text-2xl font-bold text-primary">Long Form Content</h2>
-                            <button onClick={() => addVideoItem('longform')} className="bg-white/10 hover:bg-white/20 px-4 py-2 rounded text-sm">+ Add Video</button>
-                        </div>
-                        <div className="space-y-6">
-                            {editData.longform.map((item, index) => (
-                                <div key={index} className="bg-black border border-white/10 p-4 rounded-lg relative">
-                                    <button onClick={() => removeVideoItem('longform', index)} className="absolute top-4 right-4 text-red-500 hover:text-red-400 text-sm">Remove</button>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-                                        <div>
-                                            <label className="block text-xs text-gray-400 mb-1">YouTube Video ID</label>
-                                            <input type="text" value={item.videoId} onChange={e => updateLongForm(index, 'videoId', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs text-gray-400 mb-1">Title</label>
-                                            <input type="text" value={item.title} onChange={e => updateLongForm(index, 'title', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-xs text-gray-400 mb-1">Description</label>
-                                            <input type="text" value={item.description} onChange={e => updateLongForm(index, 'description', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-xs text-gray-400 mb-1">Project Link</label>
-                                            <input type="text" value={item.projectUrl} onChange={e => updateLongForm(index, 'projectUrl', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                {/* Scrollable Content Canvas */}
+                <main className="flex-1 overflow-y-auto bg-[#050505]">
+                    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-8 pb-16">
+                        {activeCategory === 'overview' && (
+                            <OverviewPanel
+                                data={editData}
+                                totalViews={analyticsSummary.totalViews}
+                                uniqueVisitors={analyticsSummary.uniqueVisitors}
+                                onSelectCategory={(cat) => setActiveCategory(cat)}
+                                onQuickAdd={handleQuickAdd}
+                                onOpenAnalytics={() => setActiveCategory('analytics')}
+                            />
+                        )}
 
-                {activeTab === 'shortform' && (
-                    <div className="mb-12">
-                        <div className="flex justify-between items-center mb-6">
-                            <h2 className="text-2xl font-bold text-primary">Short Form Content</h2>
-                            <button onClick={addShortForm} className="bg-white/10 hover:bg-white/20 px-4 py-2 rounded text-sm">+ Add Short</button>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {editData.shortform.map((url, index) => (
-                                <div key={index} className="bg-black border border-white/10 p-4 rounded-lg flex items-center gap-4">
-                                    <div className="flex-1">
-                                        <label className="block text-xs text-gray-400 mb-1">Cloudinary Video URL</label>
-                                        <input type="text" value={url} onChange={e => updateShortForm(index, e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                    </div>
-                                    <button onClick={() => removeShortForm(index)} className="text-red-500 hover:text-red-400 text-sm mt-5">Remove</button>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                        {activeCategory === 'analytics' && (
+                            <AnalyticsPanel
+                                events={analyticsEvents}
+                                loading={analyticsLoading}
+                                error={analyticsError}
+                                clearing={analyticsClearing}
+                                onClearAll={clearAllEvents}
+                                onRecordTestVisit={recordTestVisit}
+                                onNotify={showToast}
+                            />
+                        )}
 
-                {activeTab === 'testimonials' && (
-                    <div className="mb-12">
-                        <div className="flex justify-between items-center mb-6">
-                            <h2 className="text-2xl font-bold text-primary">Client Love (Testimonials)</h2>
-                            <button onClick={addTestimonial} className="bg-white/10 hover:bg-white/20 px-4 py-2 rounded text-sm">+ Add Testimonial</button>
-                        </div>
-                        <div className="space-y-6">
-                            {editData.testimonials?.map((item, index) => (
-                                <div key={index} className="bg-black border border-white/10 p-4 rounded-lg relative">
-                                    <button onClick={() => removeTestimonial(index)} className="absolute top-4 right-4 text-red-500 hover:text-red-400 text-sm">Remove</button>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-                                        <div>
-                                            <label className="block text-xs text-gray-400 mb-1">Author Name</label>
-                                            <input type="text" value={item.author} onChange={e => updateTestimonial(index, 'author', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs text-gray-400 mb-1">Role / Subtitle</label>
-                                            <input type="text" value={item.role} onChange={e => updateTestimonial(index, 'role', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-xs text-gray-400 mb-1">Quote</label>
-                                            <textarea value={item.quote} onChange={e => updateTestimonial(index, 'quote', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none h-24" />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-xs text-gray-400 mb-1">Image URL (Optional)</label>
-                                            <input type="text" value={item.image || ''} onChange={e => updateTestimonial(index, 'image', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-xs text-gray-400 mb-1">Screenshot Proof URL (Optional)</label>
-                                            <input type="text" value={item.proofImage || ''} onChange={e => updateTestimonial(index, 'proofImage', e.target.value)} className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-sm focus:border-primary outline-none" placeholder="e.g. https://res.cloudinary.com/..." />
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+                        {activeCategory === 'saas' && (
+                            <VideoCategoryEditor
+                                title="SaaS Explainer Videos"
+                                description={CATEGORY_META.saas.description}
+                                items={editData.saas}
+                                onUpdate={(idx, field, val) =>
+                                    updateVideoItem('saas', idx, field, val)
+                                }
+                                onAdd={() => addVideoItem('saas')}
+                                onRemove={(idx) => removeVideoItem('saas', idx)}
+                                onMove={(from, to) => moveVideoItem('saas', from, to)}
+                            />
+                        )}
+
+                        {activeCategory === 'longform' && (
+                            <VideoCategoryEditor
+                                title="Long Form Content"
+                                description={CATEGORY_META.longform.description}
+                                items={editData.longform}
+                                onUpdate={(idx, field, val) =>
+                                    updateVideoItem('longform', idx, field, val)
+                                }
+                                onAdd={() => addVideoItem('longform')}
+                                onRemove={(idx) => removeVideoItem('longform', idx)}
+                                onMove={(from, to) => moveVideoItem('longform', from, to)}
+                            />
+                        )}
+
+                        {activeCategory === 'shortform' && (
+                            <ShortFormEditor
+                                items={editData.shortform}
+                                onUpdate={updateShortForm}
+                                onAdd={addShortForm}
+                                onRemove={removeShortForm}
+                                onMove={moveShortForm}
+                            />
+                        )}
+
+                        {activeCategory === 'testimonials' && (
+                            <TestimonialsEditor
+                                items={editData.testimonials || []}
+                                onUpdate={updateTestimonial}
+                                onAdd={addTestimonial}
+                                onRemove={removeTestimonial}
+                                onMove={moveTestimonial}
+                            />
+                        )}
                     </div>
-                )}
-                {/* Floating Save Button */}
-                <div className="sticky bottom-6 flex justify-end">
-                    <button 
-                        onClick={handleSave} 
-                        disabled={saving}
-                        className="bg-primary text-black px-8 py-3 rounded-full font-bold shadow-lg shadow-primary/20 hover:scale-105 transition-transform disabled:opacity-50 disabled:hover:scale-100"
-                    >
-                        {saving ? 'Saving...' : 'Save Changes'}
-                    </button>
-                </div>
+                </main>
             </div>
+
+            {/* Toast Notification */}
+            {toast && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-[#111114] border border-white/[0.12] shadow-2xl text-sm text-zinc-100 max-w-sm"
+                >
+                    {toast.type === 'success' && (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    )}
+                    {toast.type === 'error' && (
+                        <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                    )}
+                    {toast.type === 'info' && (
+                        <RotateCcw className="w-4 h-4 text-[#fcb632] shrink-0" />
+                    )}
+                    <span className="flex-1">{toast.text}</span>
+                    <button
+                        type="button"
+                        onClick={() => setToast(null)}
+                        aria-label="Dismiss notification"
+                        className="text-zinc-500 hover:text-zinc-200 transition-colors"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
         </div>
     );
 };

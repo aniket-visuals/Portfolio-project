@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError } from '../firebase';
 
 export interface VideoItem {
     videoId: string;
@@ -115,7 +115,16 @@ export const usePortfolioData = () => {
 
     const updateData = async (newData: PortfolioData) => {
         const docRef = doc(db, 'portfolio', 'data');
-        await setDoc(docRef, newData);
+        try {
+            await setDoc(docRef, {
+                saas: newData.saas || [],
+                longform: newData.longform || [],
+                shortform: newData.shortform || [],
+                testimonials: newData.testimonials || [],
+            });
+        } catch (error) {
+            handleFirestoreError(error, OperationType.WRITE, 'portfolio/data');
+        }
     };
 
     return { data, loading, updateData };

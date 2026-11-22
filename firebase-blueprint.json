@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "PortfolioData": {
+      "title": "PortfolioData",
+      "description": "Primary portfolio content document containing SaaS explainers, long-form videos, short-form reels, and client testimonials.",
+      "type": "object",
+      "properties": {
+        "saas": {
+          "type": "array",
+          "description": "List of SaaS explainer YouTube video items."
+        },
+        "longform": {
+          "type": "array",
+          "description": "List of long-form YouTube video items."
+        },
+        "shortform": {
+          "type": "array",
+          "description": "List of Cloudinary vertical short-form video URLs."
+        },
+        "testimonials": {
+          "type": "array",
+          "description": "List of client testimonials with optional portraits and screenshot proof."
+        }
+      },
+      "required": ["saas", "longform", "shortform", "testimonials"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Privacy-friendly visitor telemetry event recording pageviews, section scroll depth, CTA clicks, and dwell time.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["pageview", "section_view", "click", "engagement"],
+          "description": "Type of visitor event recorded."
+        },
+        "visitorId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous client-generated visitor identifier stored in localStorage."
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous per-session identifier stored in sessionStorage."
+        },
+        "isReturning": {
+          "type": "boolean",
+          "description": "Whether the anonymous visitor has visited before."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Pathname visited."
+        },
+        "referrer": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Normalized traffic source or referring domain."
+        },
+        "device": {
+          "type": "string",
+          "enum": ["Desktop", "Mobile", "Tablet"],
+          "description": "Detected device category."
+        },
+        "os": {
+          "type": "string",
+          "enum": ["macOS", "Windows", "iOS", "Android", "Linux", "Other"],
+          "description": "Detected operating system."
+        },
+        "browser": {
+          "type": "string",
+          "enum": ["Chrome", "Safari", "Firefox", "Edge", "Other"],
+          "description": "Detected browser family."
+        },
+        "timezone": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "IANA timezone reported by the visitor browser."
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Browser locale code."
+        },
+        "screenWidth": {
+          "type": "number",
+          "description": "Viewport width in pixels."
+        },
+        "screenHeight": {
+          "type": "number",
+          "description": "Viewport height in pixels."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Section name or clicked CTA label for section_view and click events."
+        },
+        "targetUrl": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Destination URL for click events."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Measured active dwell time in seconds for engagement events."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the event was recorded."
+        }
+      },
+      "required": [
+        "type",
+        "visitorId",
+        "sessionId",
+        "isReturning",
+        "path",
+        "referrer",
+        "device",
+        "os",
+        "browser",
+        "timezone",
+        "language",
+        "screenWidth",
+        "screenHeight",
+        "label",
+        "targetUrl",
+        "durationSec",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/portfolio/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioData" },
+      "description": "Publicly readable portfolio content managed exclusively by the verified admin."
+    },
+    "/analytics_events/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Append-only visitor analytics events created by portfolio visitors and readable/deletable exclusively by the verified admin."
+    }
+  }
+}

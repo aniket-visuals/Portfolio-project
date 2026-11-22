@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usePortfolioData } from '../hooks/usePortfolioData';
-import { Play } from 'lucide-react';
+import { ArrowRight, Play } from 'lucide-react';
 
-const ShortVideoItem = ({ videoUrl, index }: { videoUrl: string, index: number }) => {
+const ShortVideoItem: React.FC<{ videoUrl: string; index: number }> = ({ videoUrl, index }) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -52,7 +53,7 @@ const ShortVideoItem = ({ videoUrl, index }: { videoUrl: string, index: number }
 
 const ShortForm: React.FC = () => {
     const { data } = usePortfolioData();
-    const VIDEOS = data.shortform;
+    const VIDEOS = (data.shortform || []).slice(0, 4);
 
     return (
         <section id="short-form" className="py-10 px-4">
@@ -65,6 +66,14 @@ const ShortForm: React.FC = () => {
                     {VIDEOS.map((videoUrl, index) => (
                         <ShortVideoItem key={index} videoUrl={videoUrl} index={index} />
                     ))}
+                </div>
+                <div className="text-center mt-12">
+                    <Link
+                        to="/edits/short-form"
+                        className="px-6 py-3 rounded-full text-[10px] font-bold inline-flex items-center gap-2 hover-trigger btn-liquid-secondary"
+                    >
+                        Explore More Edits <ArrowRight className="w-3 h-3" />
+                    </Link>
                 </div>
             </div>
         </section>
