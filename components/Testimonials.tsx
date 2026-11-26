@@ -1,267 +1,269 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { usePortfolioData, TestimonialItem } from '../hooks/usePortfolioData';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { usePortfolioData } from '../hooks/usePortfolioData';
+import { ChevronLeft, ChevronRight, X, Maximize2, MessageSquareQuote } from 'lucide-react';
+import { CLIENT_LOVE_PLACEHOLDERS as PLACEHOLDER_SCREENSHOTS } from './clientLovePlaceholders';
 
+interface WallScreenshot {
+    id: string;
+    src: string;
+    author: string;
+    role: string;
+    quote: string;
+}
+
+const ScreenshotTile: React.FC<{
+    item: WallScreenshot;
+    onOpen: () => void;
+}> = ({ item, onOpen }) => {
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        setFailed(false);
+    }, [item.src]);
+
+    return (
+        <figure className="break-inside-avoid mb-4">
+            <button
+                type="button"
+                onClick={onOpen}
+                aria-label={`View client feedback from ${item.author || 'client'}`}
+                className="group relative block w-full text-left rounded-2xl bg-[#0D0D10] p-2.5 border border-white/[0.08] hover:border-[#fcb632]/40 shadow-[0_12px_36px_rgba(0,0,0,0.65)] transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcb632]/70"
+            >
+                <div className="relative rounded-xl overflow-hidden bg-[#141418]">
+                    {!failed ? (
+                        <img
+                            src={item.src}
+                            alt={
+                                item.author
+                                    ? `Client feedback from ${item.author}`
+                                    : 'Client feedback screenshot'
+                            }
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={() => setFailed(true)}
+                            className="w-full h-auto block object-cover transition-transform duration-300 group-hover:scale-[1.015]"
+                        />
+                    ) : (
+                        <div className="p-6 flex flex-col gap-3 bg-[#141418] text-left">
+                            <MessageSquareQuote className="w-5 h-5 text-[#fcb632]" />
+                            {item.quote && (
+                                <p className="text-sm text-zinc-200 leading-relaxed">
+                                    &ldquo;{item.quote}&rdquo;
+                                </p>
+                            )}
+                            {item.author && (
+                                <div className="text-xs text-zinc-400">
+                                    <span className="text-white font-medium">{item.author}</span>
+                                    {item.role && (
+                                        <>
+                                            <span aria-hidden="true" className="mx-1.5 text-zinc-600">
+                                                ·
+                                            </span>
+                                            <span>{item.role}</span>
+                                        </>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Subtle hover expand affordance */}
+                    <div className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-black/75 border border-white/[0.14] text-white backdrop-blur-sm">
+                            <Maximize2 className="w-3.5 h-3.5" />
+                        </span>
+                    </div>
+                </div>
+            </button>
+        </figure>
+    );
+};
 
 const Testimonials: React.FC = () => {
-    const [fullScreenImage, setFullScreenImage] = useState<string | null>(null);
     const { data } = usePortfolioData();
-    const TESTIMONIALS = data.testimonials || [];
-    const DISPLAY_ITEMS = [...TESTIMONIALS, ...TESTIMONIALS, ...TESTIMONIALS];
+    const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-    const trackRef = useRef<HTMLDivElement>(null);
-    const containerRef = useRef<HTMLDivElement>(null);
-    
-    const currentIndexRef = useRef(9); 
-    const isAnimatingRef = useRef(false);
-    const animationFrameRef = useRef(0);
-
-    const updateVisuals = useCallback(() => {
-        if (!containerRef.current || !trackRef.current) return;
-
-        const containerRect = containerRef.current.getBoundingClientRect();
-        const containerCenter = containerRect.left + containerRect.width / 2;
-        const items = Array.from(trackRef.current.children) as HTMLElement[];
-
-        items.forEach((item) => {
-            const itemRect = item.getBoundingClientRect();
-            const itemCenter = itemRect.left + itemRect.width / 2;
-            const dist = Math.abs(containerCenter - itemCenter);
-
-            let scale = 0.85;
-            let zIndex = 0;
-            let opacity = 0.5;
-            let isFocused = false;
-
-            if (dist < 350) {
-                const factor = 1 - (dist / 350);
-                scale = 0.85 + (Math.pow(factor, 1.5) * 0.25);
-                zIndex = Math.round(factor * 20);
-                opacity = 0.5 + (factor * 0.5);
-
-                if (factor > 0.8) {
-                    isFocused = true;
-                }
-            }
-
-            item.style.transform = `scale(${scale}) translateZ(0)`;
-            item.style.zIndex = zIndex.toString();
-            item.style.opacity = opacity.toString();
-            item.style.backfaceVisibility = 'hidden';
-            item.style.WebkitBackfaceVisibility = 'hidden';
-            item.style.outline = '1px solid transparent'; // Force anti-aliasing
-            
-            if (isFocused) {
-                item.style.borderColor = 'rgba(252, 182, 50, 0.5)';
-                item.style.boxShadow = '0 10px 40px rgba(0,0,0,0.5)';
-                item.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'; 
-            } else {
-                item.style.borderColor = 'rgba(255, 255, 255, 0.05)';
-                item.style.boxShadow = 'none';
-                item.style.backgroundColor = 'rgba(20, 20, 20, 0.6)'; 
-            }
-        });
-    }, []);
-
-    const updateTrackPosition = useCallback((animate = true) => {
-        if (!trackRef.current || !containerRef.current) return;
-        
-        const items = Array.from(trackRef.current.children) as HTMLElement[];
-        if (items.length < 2) return;
-
-        const itemWidth = items[0].offsetWidth;
-        const containerWidth = containerRef.current.offsetWidth;
-        const currentItem = items[currentIndexRef.current];
-        
-        const centerOffset = (containerWidth / 2) - (itemWidth / 2);
-        if (!currentItem) return;
-
-        const newTranslateX = -(currentItem.offsetLeft - centerOffset);
-
-        trackRef.current.style.transition = animate ? "transform 0.7s cubic-bezier(0.25, 1, 0.5, 1)" : "none";
-        trackRef.current.style.transform = `translateX(${newTranslateX}px)`;
-    }, []);
-
-    const handleTransitionEnd = useCallback((e?: React.TransitionEvent) => {
-        if (e && e.target !== trackRef.current) return;
-        isAnimatingRef.current = false;
-
-        let snappedIndex = currentIndexRef.current;
-        let needsSnap = false;
-
-        if (currentIndexRef.current >= 12) {
-            snappedIndex = currentIndexRef.current - 6;
-            needsSnap = true;
-        } else if (currentIndexRef.current <= 5) {
-            snappedIndex = currentIndexRef.current + 6;
-            needsSnap = true;
+    const wallItems: WallScreenshot[] = useMemo(() => {
+        const list = data.testimonials || [];
+        if (list.length === 0) {
+            return PLACEHOLDER_SCREENSHOTS.map((src, idx) => ({
+                id: `placeholder-${idx}`,
+                src,
+                author: '',
+                role: '',
+                quote: '',
+            }));
         }
 
-        if (needsSnap) {
-            currentIndexRef.current = snappedIndex;
-            
-            if (trackRef.current && containerRef.current) {
-                trackRef.current.style.transition = 'none';
-                
-                const items = Array.from(trackRef.current.children) as HTMLElement[];
-                const itemWidth = items[0].offsetWidth;
-                const containerWidth = containerRef.current.offsetWidth;
-                const currentItem = items[snappedIndex];
-                const centerOffset = (containerWidth / 2) - (itemWidth / 2);
-                const newTranslateX = -(currentItem.offsetLeft - centerOffset);
-                
-                trackRef.current.style.transform = `translateX(${newTranslateX}px)`;
-                void trackRef.current.offsetWidth;
-                updateVisuals();
-            }
-        }
-    }, [updateVisuals]);
+        return list.map((item, idx) => ({
+            id: `client-${idx}`,
+            src:
+                item.proofImage && item.proofImage.trim().length > 0
+                    ? item.proofImage.trim()
+                    : PLACEHOLDER_SCREENSHOTS[idx % PLACEHOLDER_SCREENSHOTS.length],
+            author: item.author || '',
+            role: item.role || '',
+            quote: item.quote || '',
+        }));
+    }, [data.testimonials]);
 
-    const moveScroll = useCallback((direction: 'prev' | 'next') => {
-        if (isAnimatingRef.current) return;
-        isAnimatingRef.current = true;
-
-        if (direction === 'next') {
-            currentIndexRef.current++;
-        } else {
-            currentIndexRef.current--;
-        }
-        
-        updateTrackPosition(true);
-
-        setTimeout(() => {
-            if (isAnimatingRef.current) {
-                handleTransitionEnd(); 
-            }
-        }, 750);
-    }, [updateTrackPosition, handleTransitionEnd]);
-
+    // Keyboard navigation inside lightbox modal
     useEffect(() => {
-        const interval = setInterval(() => {
-            if (containerRef.current && !containerRef.current.matches(':hover')) {
-                moveScroll('next');
+        if (activeIndex === null) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setActiveIndex(null);
+            } else if (e.key === 'ArrowRight') {
+                setActiveIndex((prev) =>
+                    prev === null ? null : (prev + 1) % wallItems.length
+                );
+            } else if (e.key === 'ArrowLeft') {
+                setActiveIndex((prev) =>
+                    prev === null
+                        ? null
+                        : (prev - 1 + wallItems.length) % wallItems.length
+                );
             }
-        }, 3500);
-
-        return () => clearInterval(interval);
-    }, [moveScroll]);
-
-    useEffect(() => {
-        const loop = () => {
-            updateVisuals();
-            animationFrameRef.current = requestAnimationFrame(loop);
         };
 
-        animationFrameRef.current = requestAnimationFrame(loop);
-        return () => cancelAnimationFrame(animationFrameRef.current);
-    }, [updateVisuals]);
-
-    useEffect(() => {
-        const handleResize = () => {
-            updateTrackPosition(false);
-        };
-        
-        window.addEventListener('resize', handleResize);
-        const timer = setTimeout(() => updateTrackPosition(false), 50);
-        
+        document.body.style.overflow = 'hidden';
+        window.addEventListener('keydown', handleKeyDown);
         return () => {
-            window.removeEventListener('resize', handleResize);
-            clearTimeout(timer);
+            document.body.style.overflow = 'auto';
+            window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [updateTrackPosition]);
+    }, [activeIndex, wallItems.length]);
+
+    const activeItem = activeIndex !== null ? wallItems[activeIndex] : null;
 
     return (
         <section id="testimonials" className="py-20 px-4 relative overflow-hidden">
-            <div className="max-w-6xl mx-auto group">
-                <div className="text-center mb-12">
-                    <span className="w-1 h-1 rounded-full bg-primary inline-block mb-2"></span>
-                    <h2 className="text-2xl md:text-3xl font-bold font-['Bricolage_Grotesque']">Client Love</h2>
+            <div className="max-w-5xl mx-auto">
+                {/* Section Header */}
+                <div className="text-center mb-12 space-y-2">
+                    <span className="w-1 h-1 rounded-full bg-primary inline-block mb-1" />
+                    <h2 className="text-2xl md:text-3xl font-bold font-['Bricolage_Grotesque'] text-white">
+                        Client Love
+                    </h2>
+                    <p className="text-xs sm:text-sm text-zinc-400">
+                        Unfiltered reactions from creators, agencies, and founders
+                    </p>
                 </div>
 
-                <div className="relative">
-                    <button 
-                        onClick={() => moveScroll('prev')}
-                        className="absolute left-4 md:left-[calc(50%-210px)] top-1/2 -translate-y-1/2 z-50 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer hover-trigger btn-liquid-icon hover:scale-110 group/btn"
-                    >
-                        <ChevronLeft className="w-5 h-5 stroke-[3] group-hover/btn:text-primary transition-colors" />
-                    </button>
-                    
-                    <button 
-                        onClick={() => moveScroll('next')}
-                        className="absolute right-4 md:right-[calc(50%-210px)] top-1/2 -translate-y-1/2 z-50 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer hover-trigger btn-liquid-icon hover:scale-110 group/btn"
-                    >
-                        <ChevronRight className="w-5 h-5 stroke-[3] group-hover/btn:text-primary transition-colors" />
-                    </button>
-
-                    <div ref={containerRef} className="relative w-full overflow-hidden mask-gradient py-10">
-                        <div 
-                            ref={trackRef} 
-                            onTransitionEnd={handleTransitionEnd}
-                            className="flex items-center will-change-transform"
-                        >
-                            {DISPLAY_ITEMS.map((t, i) => (
-                                <div 
-                                    key={i} 
-                                    className="flex-shrink-0 w-[250px] md:w-[300px] -ml-6 p-6 glass-panel rounded-2xl relative group origin-center border border-white/5 flex flex-col justify-between min-h-[200px] will-change-transform overflow-hidden"
-                                >
-                                    <div>
-                                        <div className="flex text-primary mb-3 text-[10px] tracking-widest">★★★★★</div>
-                                        <p className="text-gray-200 italic mb-6 text-xs leading-relaxed font-light">"{t.quote}"</p>
-                                        {t.proofImage && (
-                                            <div 
-                                                className="mb-6 rounded-lg overflow-hidden border border-white/10 mt-[-10px] cursor-pointer hover:opacity-80 transition-opacity"
-                                                onClick={() => setFullScreenImage(t.proofImage!)}
-                                            >
-                                                <img src={t.proofImage} alt="Screenshot proof" className="w-full h-auto max-h-40 object-contain bg-black/40" referrerPolicy="no-referrer" />
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="flex items-center gap-3 mt-auto border-t border-white/5 pt-4">
-                                        {t.image ? (
-                                            <img src={t.image} alt={t.author} className="w-8 h-8 rounded-full border border-white/10 object-cover" referrerPolicy="no-referrer" />
-                                        ) : (
-                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-gray-700 to-black flex items-center justify-center text-[10px] font-bold text-gray-400 border border-white/10">
-                                                {t.author.charAt(0)}
-                                            </div>
-                                        )}
-                                        <div>
-                                            <p className="font-bold text-white text-xs">{t.author}</p>
-                                            <p className="text-[9px] text-primary uppercase tracking-wider">{t.role}</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+                {/* 3-Column Masonry Screenshot Wall */}
+                <div className="columns-1 sm:columns-2 lg:columns-3 gap-4">
+                    {wallItems.map((item, idx) => (
+                        <ScreenshotTile
+                            key={item.id}
+                            item={item}
+                            onOpen={() => setActiveIndex(idx)}
+                        />
+                    ))}
                 </div>
             </div>
-        
-            {/* Full Screen Image Preview Modal */}
-            {fullScreenImage && (
-                <div 
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4 md:p-10 backdrop-blur-sm"
-                    onClick={() => setFullScreenImage(null)}
+
+            {/* Fullscreen Lightbox Modal */}
+            {activeItem && activeIndex !== null && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Client feedback preview"
+                    className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/92 p-4 md:p-10 backdrop-blur-md"
+                    onClick={() => setActiveIndex(null)}
                 >
-                    <button 
-                        className="absolute top-6 right-6 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 rounded-full p-2 transition-colors z-10"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setFullScreenImage(null);
-                        }}
-                    >
-                        <X className="w-6 h-6" />
-                    </button>
-                    <img 
-                        src={fullScreenImage} 
-                        alt="Preview" 
-                        className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
+                    {/* Top Bar inside Modal */}
+                    <div
+                        className="w-full max-w-4xl flex items-center justify-between mb-4 text-xs text-zinc-400"
                         onClick={(e) => e.stopPropagation()}
-                        referrerPolicy="no-referrer"
-                    />
+                    >
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono tabular-nums text-[#fcb632]">
+                                {String(activeIndex + 1).padStart(2, '0')} /{' '}
+                                {String(wallItems.length).padStart(2, '0')}
+                            </span>
+                            {activeItem.author && (
+                                <>
+                                    <span aria-hidden="true" className="text-zinc-600">
+                                        ·
+                                    </span>
+                                    <span className="text-white font-medium truncate">
+                                        {activeItem.author}
+                                    </span>
+                                </>
+                            )}
+                            {activeItem.role && (
+                                <>
+                                    <span aria-hidden="true" className="text-zinc-600 hidden sm:inline">
+                                        ·
+                                    </span>
+                                    <span className="text-zinc-400 truncate hidden sm:inline">
+                                        {activeItem.role}
+                                    </span>
+                                </>
+                            )}
+                        </div>
+
+                        <button
+                            type="button"
+                            aria-label="Close preview"
+                            className="p-2 rounded-lg text-zinc-300 hover:text-white bg-white/[0.08] hover:bg-white/[0.15] transition-colors"
+                            onClick={() => setActiveIndex(null)}
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
+                    </div>
+
+                    {/* Image Stage + Prev/Next */}
+                    <div
+                        className="relative w-full max-w-4xl flex items-center justify-center"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {wallItems.length > 1 && (
+                            <button
+                                type="button"
+                                aria-label="Previous screenshot"
+                                onClick={() =>
+                                    setActiveIndex(
+                                        (activeIndex - 1 + wallItems.length) %
+                                            wallItems.length
+                                    )
+                                }
+                                className="absolute left-0 sm:-left-14 z-10 w-10 h-10 rounded-full bg-[#121216]/90 hover:bg-[#1b1b22] border border-white/[0.12] flex items-center justify-center text-white transition-colors"
+                            >
+                                <ChevronLeft className="w-5 h-5" />
+                            </button>
+                        )}
+
+                        <div className="rounded-2xl bg-[#0D0D10] p-2.5 border border-white/[0.1] shadow-2xl max-h-[78vh] overflow-hidden flex items-center justify-center">
+                            <img
+                                src={activeItem.src}
+                                alt={
+                                    activeItem.author
+                                        ? `Client feedback from ${activeItem.author}`
+                                        : 'Client feedback screenshot'
+                                }
+                                referrerPolicy="no-referrer"
+                                className="max-w-full max-h-[74vh] object-contain rounded-xl"
+                            />
+                        </div>
+
+                        {wallItems.length > 1 && (
+                            <button
+                                type="button"
+                                aria-label="Next screenshot"
+                                onClick={() =>
+                                    setActiveIndex((activeIndex + 1) % wallItems.length)
+                                }
+                                className="absolute right-0 sm:-right-14 z-10 w-10 h-10 rounded-full bg-[#121216]/90 hover:bg-[#1b1b22] border border-white/[0.12] flex items-center justify-center text-white transition-colors"
+                            >
+                                <ChevronRight className="w-5 h-5" />
+                            </button>
+                        )}
+                    </div>
                 </div>
             )}
         </section>
-
     );
 };
 

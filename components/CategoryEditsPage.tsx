@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, Play, Search, X, Film } from 'lucide-react';
 import { usePortfolioData, VideoItem } from '../hooks/usePortfolioData';
 import { useAnalyticsTracker } from '../hooks/useAnalyticsTracker';
+import { useYouTubeVideoMeta, YouTubeVideoMeta } from '../hooks/useYouTubeVideoMeta';
 import Footer from './Footer';
 
-export type EditGalleryCategory = 'saas' | 'longform' | 'shortform';
+export type EditGalleryCategory = 'saas' | 'longform' | 'podcast' | 'shortform';
 
 interface CategoryEditsPageProps {
     category: EditGalleryCategory;
@@ -37,6 +38,14 @@ const CATEGORY_CONFIG: Record<
         route: '/edits/long-form',
         showDetailsLink: true,
     },
+    podcast: {
+        title: 'Podcast Edits',
+        kicker: 'Multi-Cam & Visual Podcasts',
+        description:
+            'Polished video podcast episodes, dynamic intros, and engaging visual storytelling built for audience retention.',
+        route: '/edits/podcast',
+        showDetailsLink: true,
+    },
     shortform: {
         title: 'Short Form Content',
         kicker: 'Reels, Shorts & Vertical',
@@ -47,17 +56,73 @@ const CATEGORY_CONFIG: Record<
     },
 };
 
+const isSafeYouTubeUrl = (raw?: string): boolean => {
+    if (!raw) return false;
+    try {
+        const parsed = new URL(raw);
+        return (
+            parsed.protocol === 'https:' &&
+            (parsed.hostname === 'www.youtube.com' || parsed.hostname === 'youtube.com')
+        );
+    } catch {
+        return false;
+    }
+};
+
+const isSafeAvatarUrl = (raw?: string): boolean => {
+    if (!raw) return false;
+    try {
+        const parsed = new URL(raw);
+        return parsed.protocol === 'https:';
+    } catch {
+        return false;
+    }
+};
+
+const getChannelInitials = (name: string): string => {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'YT';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
 const YouTubeGalleryCard: React.FC<{
     item: VideoItem;
     index: number;
     showDetailsLink: boolean;
-}> = ({ item, index, showDetailsLink }) => {
+    showChannelStats: boolean;
+    ytMeta?: YouTubeVideoMeta;
+    ytMetaLoading: boolean;
+}> = ({ item, index, showDetailsLink, showChannelStats, ytMeta, ytMetaLoading }) => {
     const [isPlaying, setIsPlaying] = useState(false);
+    const [avatarFailed, setAvatarFailed] = useState(false);
     const hasProjectLink =
         showDetailsLink &&
         item.projectUrl &&
         item.projectUrl.trim() !== '' &&
         item.projectUrl.trim() !== '#';
+    const channelName = ytMeta?.channelName || '';
+    const viewsText = ytMeta?.viewsFormatted || '';
+    const hasChannelUrl = isSafeYouTubeUrl(ytMeta?.channelUrl);
+    const showAvatarImg = isSafeAvatarUrl(ytMeta?.channelAvatar) && !avatarFailed;
+
+    const channelLogo = (
+        <span className="w-7 h-7 rounded-full overflow-hidden bg-[#141418] border border-white/[0.12] flex items-center justify-center shrink-0">
+            {showAvatarImg && ytMeta?.channelAvatar ? (
+                <img
+                    src={ytMeta.channelAvatar}
+                    alt={channelName ? `${channelName} logo` : 'Channel logo'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
+                    className="w-full h-full object-cover"
+                />
+            ) : (
+                <span className="text-[10px] font-semibold text-[#fcb632]">
+                    {getChannelInitials(channelName)}
+                </span>
+            )}
+        </span>
+    );
 
     return (
         <article className="group flex flex-col gap-3.5">
@@ -66,13 +131,13 @@ const YouTubeGalleryCard: React.FC<{
                     <button
                         type="button"
                         onClick={() => setIsPlaying(true)}
-                        aria-label={`Play ${item.title || 'video'}`}
+                        aria-label={`Play ${showChannelStats ? channelName || 'video' : item.title || 'video'}`}
                         className="absolute inset-0 w-full h-full cursor-pointer group/play text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcb632]/70"
                     >
                         {item.videoId ? (
                             <img
                                 src={`https://i.ytimg.com/vi/${item.videoId}/maxresdefault.jpg`}
-                                alt={item.title || 'Portfolio video'}
+                                alt={showChannelStats ? channelName || 'Portfolio video' : item.title || 'Portfolio video'}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover transition-transform duration-500 group-hover/play:scale-[1.03]"
                                 onError={(e) => {
@@ -95,7 +160,7 @@ const YouTubeGalleryCard: React.FC<{
                     <iframe
                         className="w-full h-full absolute inset-0"
                         src={`https://www.youtube.com/embed/${item.videoId}?autoplay=1&rel=0&modestbranding=1`}
-                        title={item.title || `Video ${index + 1}`}
+                        title={showChannelStats ? channelName || `Video ${index + 1}` : item.title || `Video ${index + 1}`}
                         frameBorder="0"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                         allowFullScreen
@@ -103,35 +168,82 @@ const YouTubeGalleryCard: React.FC<{
                 )}
             </div>
 
-            <div className="flex items-start justify-between gap-4 px-0.5">
-                <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono tabular-nums text-[#fcb632]">
-                            {String(index + 1).padStart(2, '0')}
-                        </span>
-                        <h3 className="text-white font-semibold text-sm md:text-base truncate">
-                            {item.title || 'Untitled Edit'}
-                        </h3>
+            {showChannelStats ? (
+                ytMetaLoading && !channelName && !viewsText ? (
+                    <div className="flex items-center justify-between gap-4 px-0.5 h-7">
+                        <div className="flex items-center gap-2.5">
+                            <span className="w-7 h-7 rounded-full bg-white/[0.06] animate-pulse shrink-0" />
+                            <span className="h-3.5 w-32 rounded bg-white/[0.06] animate-pulse" />
+                        </div>
+                        <span className="h-3.5 w-20 rounded bg-white/[0.05] animate-pulse" />
                     </div>
-                    {item.description && (
-                        <p className="text-zinc-400 text-xs md:text-sm line-clamp-2">
-                            {item.description}
-                        </p>
+                ) : (channelName || viewsText) ? (
+                    <div className="flex items-center justify-between gap-4 px-0.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="text-xs font-mono tabular-nums text-[#fcb632] shrink-0">
+                                {String(index + 1).padStart(2, '0')}
+                            </span>
+                            {channelName && (
+                                hasChannelUrl && ytMeta?.channelUrl ? (
+                                    <a
+                                        href={ytMeta.channelUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="group/channel inline-flex items-center gap-2.5 min-w-0"
+                                    >
+                                        {channelLogo}
+                                        <span className="text-white group-hover/channel:text-[#fcb632] transition-colors font-semibold text-sm md:text-base truncate">
+                                            {channelName}
+                                        </span>
+                                    </a>
+                                ) : (
+                                    <span className="inline-flex items-center gap-2.5 min-w-0">
+                                        {channelLogo}
+                                        <span className="text-white font-semibold text-sm md:text-base truncate">
+                                            {channelName}
+                                        </span>
+                                    </span>
+                                )
+                            )}
+                        </div>
+                        {viewsText && (
+                            <span className="text-zinc-400 text-xs md:text-sm font-mono tabular-nums whitespace-nowrap shrink-0">
+                                {viewsText}
+                            </span>
+                        )}
+                    </div>
+                ) : null
+            ) : (
+                <div className="flex items-start justify-between gap-4 px-0.5">
+                    <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono tabular-nums text-[#fcb632]">
+                                {String(index + 1).padStart(2, '0')}
+                            </span>
+                            <h3 className="text-white font-semibold text-sm md:text-base truncate">
+                                {item.title || 'Untitled Edit'}
+                            </h3>
+                        </div>
+                        {item.description && (
+                            <p className="text-zinc-400 text-xs md:text-sm line-clamp-2">
+                                {item.description}
+                            </p>
+                        )}
+                    </div>
+
+                    {hasProjectLink && (
+                        <a
+                            href={item.projectUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-[#fcb632] transition-colors text-xs md:text-sm font-medium whitespace-nowrap shrink-0 mt-0.5"
+                        >
+                            <span>Project Details</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                        </a>
                     )}
                 </div>
-
-                {hasProjectLink && (
-                    <a
-                        href={item.projectUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-[#fcb632] transition-colors text-xs md:text-sm font-medium whitespace-nowrap shrink-0 mt-0.5"
-                    >
-                        <span>Project Details</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
-                )}
-            </div>
+            )}
         </article>
     );
 };
@@ -208,6 +320,7 @@ const CategoryEditsPage: React.FC<CategoryEditsPageProps> = ({ category }) => {
     const videoItems: VideoItem[] = useMemo(() => {
         if (category === 'saas') return data.saas || [];
         if (category === 'longform') return data.longform || [];
+        if (category === 'podcast') return data.podcast || [];
         return [];
     }, [category, data]);
 
@@ -224,6 +337,13 @@ const CategoryEditsPage: React.FC<CategoryEditsPageProps> = ({ category }) => {
     // If there are <= 4 videos, show all videos cleanly so the gallery is never empty.
     const effectiveMode = extraCount > 0 ? viewMode : 'all';
 
+    const showChannelStats = category === 'longform' || category === 'podcast';
+    const ytIdsToFetch = useMemo(
+        () => (showChannelStats ? videoItems.map((v) => v.videoId) : []),
+        [showChannelStats, videoItems]
+    );
+    const { metaMap: ytMetaMap, loading: ytMetaLoading } = useYouTubeVideoMeta(ytIdsToFetch);
+
     const filteredYouTube = useMemo(() => {
         if (category === 'shortform') return [];
         const indexed = videoItems.map((item, idx) => ({ item, idx }));
@@ -231,12 +351,15 @@ const CategoryEditsPage: React.FC<CategoryEditsPageProps> = ({ category }) => {
             effectiveMode === 'more' ? indexed.slice(4) : indexed;
         const q = searchQuery.trim().toLowerCase();
         if (!q) return scoped;
-        return scoped.filter(
-            ({ item }) =>
+        return scoped.filter(({ item }) => {
+            const channel = ytMetaMap[item.videoId]?.channelName?.toLowerCase() || '';
+            return (
+                channel.includes(q) ||
                 item.title.toLowerCase().includes(q) ||
                 item.description.toLowerCase().includes(q)
-        );
-    }, [category, videoItems, effectiveMode, searchQuery]);
+            );
+        });
+    }, [category, videoItems, effectiveMode, searchQuery, ytMetaMap]);
 
     const visibleShorts = useMemo(() => {
         if (category !== 'shortform') return [];
@@ -284,6 +407,16 @@ const CategoryEditsPage: React.FC<CategoryEditsPageProps> = ({ category }) => {
                             Long Form
                         </Link>
                         <Link
+                            to="/edits/podcast"
+                            className={`whitespace-nowrap shrink-0 transition-colors ${
+                                category === 'podcast'
+                                    ? 'text-[#fcb632]'
+                                    : 'text-zinc-400 hover:text-white'
+                            }`}
+                        >
+                            Podcast
+                        </Link>
+                        <Link
                             to="/edits/short-form"
                             className={`whitespace-nowrap shrink-0 transition-colors ${
                                 category === 'shortform'
@@ -326,6 +459,14 @@ const CategoryEditsPage: React.FC<CategoryEditsPageProps> = ({ category }) => {
                         }`}
                     >
                         Long Form
+                    </Link>
+                    <Link
+                        to="/edits/podcast"
+                        className={`whitespace-nowrap shrink-0 ${
+                            category === 'podcast' ? 'text-[#fcb632]' : 'text-zinc-400'
+                        }`}
+                    >
+                        Podcast
                     </Link>
                     <Link
                         to="/edits/short-form"
@@ -509,10 +650,13 @@ const CategoryEditsPage: React.FC<CategoryEditsPageProps> = ({ category }) => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-7 gap-y-10">
                             {filteredYouTube.map(({ item, idx }) => (
                                 <YouTubeGalleryCard
-                                    key={idx}
+                                    key={`${item.videoId}-${idx}`}
                                     item={item}
                                     index={idx}
                                     showDetailsLink={config.showDetailsLink}
+                                    showChannelStats={showChannelStats}
+                                    ytMeta={ytMetaMap[item.videoId]}
+                                    ytMetaLoading={ytMetaLoading}
                                 />
                             ))}
                         </div>

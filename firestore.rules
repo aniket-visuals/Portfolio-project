@@ -29,12 +29,14 @@ service cloud.firestore {
 
     // --- Validation Blueprints ---
     function isValidPortfolioData(data) {
-      return data.keys().hasAll(['saas', 'longform', 'shortform', 'testimonials'])
-        && data.keys().hasOnly(['saas', 'longform', 'shortform', 'testimonials'])
+      return data.keys().hasAll(['saas', 'longform', 'podcast', 'shortform', 'testimonials', 'clients'])
+        && data.keys().hasOnly(['saas', 'longform', 'podcast', 'shortform', 'testimonials', 'clients'])
         && data.saas is list && data.saas.size() <= 100
         && data.longform is list && data.longform.size() <= 100
+        && data.podcast is list && data.podcast.size() <= 100
         && data.shortform is list && data.shortform.size() <= 100
-        && data.testimonials is list && data.testimonials.size() <= 100;
+        && data.testimonials is list && data.testimonials.size() <= 100
+        && data.clients is list && data.clients.size() <= 100;
     }
 
     function isValidAnalyticsEvent(data) {

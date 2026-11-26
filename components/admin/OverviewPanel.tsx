@@ -13,8 +13,10 @@ interface OverviewPanelProps {
 }
 
 const CATEGORIES: ContentCategory[] = [
+    'clients',
     'saas',
     'longform',
+    'podcast',
     'shortform',
     'testimonials',
 ];
@@ -28,14 +30,21 @@ const OverviewPanel: React.FC<OverviewPanelProps> = ({
     onOpenAnalytics,
 }) => {
     const counts: Record<ContentCategory, number> = {
+        clients: data.clients?.length || 0,
         saas: data.saas?.length || 0,
         longform: data.longform?.length || 0,
+        podcast: data.podcast?.length || 0,
         shortform: data.shortform?.length || 0,
         testimonials: data.testimonials?.length || 0,
     };
 
     const totalItems =
-        counts.saas + counts.longform + counts.shortform + counts.testimonials;
+        counts.clients +
+        counts.saas +
+        counts.longform +
+        counts.podcast +
+        counts.shortform +
+        counts.testimonials;
 
     return (
         <section className="space-y-8">
@@ -45,7 +54,7 @@ const OverviewPanel: React.FC<OverviewPanelProps> = ({
                         Portfolio Overview
                     </h2>
                     <p className="text-sm text-zinc-400">
-                        {totalItems} published entries across 4 categories. Select any category on the left to manage its items.
+                        {totalItems} published entries across 6 categories. Select any category on the left to manage its items.
                     </p>
                 </div>
 
@@ -70,8 +79,8 @@ const OverviewPanel: React.FC<OverviewPanelProps> = ({
                 </button>
             </div>
 
-            {/* Flat 4-column summary grid with hairline dividers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border border-white/[0.08] rounded-xl overflow-hidden bg-[#0B0B0D] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08]">
+            {/* Flat 3x2 summary grid with hairline borders */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border border-white/[0.08] rounded-xl overflow-hidden gap-px bg-white/[0.08]">
                 {CATEGORIES.map((key) => {
                     const meta = CATEGORY_META[key];
                     const Icon = meta.icon;
@@ -80,7 +89,7 @@ const OverviewPanel: React.FC<OverviewPanelProps> = ({
                     return (
                         <div
                             key={key}
-                            className="p-5 flex flex-col justify-between gap-5 hover:bg-white/[0.02] transition-colors"
+                            className="p-5 flex flex-col justify-between gap-5 bg-[#0B0B0D] hover:bg-[#101014] transition-colors"
                         >
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between">
@@ -145,11 +154,16 @@ const OverviewPanel: React.FC<OverviewPanelProps> = ({
                                 const meta = CATEGORY_META[key];
                                 const count = counts[key];
                                 let previewTitle = 'No entries yet';
-                                if (key === 'saas' && data.saas.length > 0) {
+                                if (key === 'clients' && data.clients?.length > 0) {
+                                    previewTitle = `${data.clients[0].name} · ${data.clients[0].stat}`;
+                                } else if (key === 'saas' && data.saas.length > 0) {
                                     previewTitle = data.saas[0].title || data.saas[0].videoId;
                                 } else if (key === 'longform' && data.longform.length > 0) {
                                     previewTitle =
                                         data.longform[0].title || data.longform[0].videoId;
+                                } else if (key === 'podcast' && data.podcast?.length > 0) {
+                                    previewTitle =
+                                        data.podcast[0].title || data.podcast[0].videoId;
                                 } else if (key === 'shortform' && data.shortform.length > 0) {
                                     previewTitle =
                                         data.shortform[0].split('/').pop() || 'Cloudinary Reel';

@@ -9,6 +9,7 @@ import Showreel from './components/Showreel';
 import SaasExplainer from './components/SaasExplainer';
 import ShortForm from './components/ShortForm';
 import LongForm from './components/LongForm';
+import Podcast from './components/Podcast';
 import Process from './components/Process';
 import Testimonials from './components/Testimonials';
 import FAQ from './components/FAQ';
@@ -61,6 +62,7 @@ const Portfolio = () => {
                 <div data-track-section="Showreel"><ScrollReveal><Showreel /></ScrollReveal></div>
                 <div data-track-section="SaaS Explainer"><ScrollReveal><SaasExplainer /></ScrollReveal></div>
                 <div data-track-section="Long Form"><ScrollReveal><LongForm /></ScrollReveal></div>
+                <div data-track-section="Podcast"><ScrollReveal><Podcast /></ScrollReveal></div>
                 <div data-track-section="Short Form"><ScrollReveal><ShortForm /></ScrollReveal></div>
                 <div data-track-section="Process"><ScrollReveal><Process /></ScrollReveal></div>
                 <div data-track-section="Client Love"><ScrollReveal><Testimonials /></ScrollReveal></div>
@@ -80,6 +82,7 @@ const App: React.FC = () => {
                 <Route path="/" element={<Portfolio />} />
                 <Route path="/edits/saas-explainer" element={<CategoryEditsPage category="saas" />} />
                 <Route path="/edits/long-form" element={<CategoryEditsPage category="longform" />} />
+                <Route path="/edits/podcast" element={<CategoryEditsPage category="podcast" />} />
                 <Route path="/edits/short-form" element={<CategoryEditsPage category="shortform" />} />
                 <Route path="/admin" element={<Admin />} />
             </Routes>

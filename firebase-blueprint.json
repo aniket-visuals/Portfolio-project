@@ -13,6 +13,10 @@
           "type": "array",
           "description": "List of long-form YouTube video items."
         },
+        "podcast": {
+          "type": "array",
+          "description": "List of podcast YouTube video items."
+        },
         "shortform": {
           "type": "array",
           "description": "List of Cloudinary vertical short-form video URLs."
@@ -20,9 +24,13 @@
         "testimonials": {
           "type": "array",
           "description": "List of client testimonials with optional portraits and screenshot proof."
+        },
+        "clients": {
+          "type": "array",
+          "description": "List of featured clients shown in the My Clients marquee (name, follower/subscriber stat, avatar URL, social profile URL, platform)."
         }
       },
-      "required": ["saas", "longform", "shortform", "testimonials"]
+      "required": ["saas", "longform", "podcast", "shortform", "testimonials", "clients"]
     },
     "AnalyticsEvent": {
       "title": "AnalyticsEvent",

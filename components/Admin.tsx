@@ -24,6 +24,7 @@ import {
     PortfolioData,
     VideoItem,
     TestimonialItem,
+    ClientItem,
 } from '../hooks/usePortfolioData';
 import { useAnalyticsData } from '../hooks/useAnalyticsData';
 import AdminSidebar, {
@@ -31,6 +32,7 @@ import AdminSidebar, {
     ContentCategory,
     CATEGORY_META,
 } from './admin/AdminSidebar';
+import ClientsEditor from './admin/ClientsEditor';
 import VideoCategoryEditor from './admin/VideoCategoryEditor';
 import ShortFormEditor from './admin/ShortFormEditor';
 import TestimonialsEditor from './admin/TestimonialsEditor';
@@ -305,46 +307,46 @@ const Admin: React.FC = () => {
         return copy;
     };
 
-    // SaaS & Long Form handlers
+    // SaaS, Long Form & Podcast handlers
     const updateVideoItem = (
-        section: 'saas' | 'longform',
+        section: 'saas' | 'longform' | 'podcast',
         index: number,
         field: keyof VideoItem,
         value: string
     ) => {
         setEditData((prev) => {
             if (!prev) return prev;
-            const nextList = [...prev[section]];
+            const nextList = [...(prev[section] || [])];
             nextList[index] = { ...nextList[index], [field]: value };
             return { ...prev, [section]: nextList };
         });
     };
 
-    const addVideoItem = (section: 'saas' | 'longform') => {
+    const addVideoItem = (section: 'saas' | 'longform' | 'podcast') => {
         setEditData((prev) => {
             if (!prev) return prev;
             return {
                 ...prev,
                 [section]: [
-                    ...prev[section],
+                    ...(prev[section] || []),
                     { videoId: '', title: '', description: '', projectUrl: '#' },
                 ],
             };
         });
     };
 
-    const removeVideoItem = (section: 'saas' | 'longform', index: number) => {
+    const removeVideoItem = (section: 'saas' | 'longform' | 'podcast', index: number) => {
         setEditData((prev) => {
             if (!prev) return prev;
             return {
                 ...prev,
-                [section]: prev[section].filter((_, i) => i !== index),
+                [section]: (prev[section] || []).filter((_, i) => i !== index),
             };
         });
     };
 
     const moveVideoItem = (
-        section: 'saas' | 'longform',
+        section: 'saas' | 'longform' | 'podcast',
         fromIndex: number,
         toIndex: number
     ) => {
@@ -352,7 +354,7 @@ const Admin: React.FC = () => {
             if (!prev) return prev;
             return {
                 ...prev,
-                [section]: moveItem(prev[section], fromIndex, toIndex),
+                [section]: moveItem(prev[section] || [], fromIndex, toIndex),
             };
         });
     };
@@ -408,14 +410,20 @@ const Admin: React.FC = () => {
         });
     };
 
-    const addTestimonial = () => {
+    const addTestimonial = (proofImage = '', author = '') => {
         setEditData((prev) => {
             if (!prev) return prev;
             const current = prev.testimonials || [];
             return {
                 ...prev,
                 testimonials: [
-                    { quote: '', author: '', role: '', image: '', proofImage: '' },
+                    {
+                        quote: '',
+                        author,
+                        role: '',
+                        image: '',
+                        proofImage,
+                    },
                     ...current,
                 ],
             };
@@ -442,9 +450,72 @@ const Admin: React.FC = () => {
         });
     };
 
+    // Clients handlers
+    const updateClient = (
+        index: number,
+        field: keyof ClientItem,
+        value: string
+    ) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            const nextList = [...(prev.clients || [])];
+            nextList[index] = { ...nextList[index], [field]: value };
+            return { ...prev, clients: nextList };
+        });
+    };
+
+    const replaceClient = (index: number, nextItem: ClientItem) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            const nextList = [...(prev.clients || [])];
+            nextList[index] = nextItem;
+            return { ...prev, clients: nextList };
+        });
+    };
+
+    const addClient = (item?: ClientItem) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            const nextEntry: ClientItem = item || {
+                name: '',
+                stat: '',
+                img: '',
+                profileUrl: '',
+                platform: 'Client',
+            };
+            return {
+                ...prev,
+                clients: [nextEntry, ...(prev.clients || [])],
+            };
+        });
+    };
+
+    const removeClient = (index: number) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                clients: (prev.clients || []).filter((_, i) => i !== index),
+            };
+        });
+    };
+
+    const moveClient = (fromIndex: number, toIndex: number) => {
+        setEditData((prev) => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                clients: moveItem(prev.clients || [], fromIndex, toIndex),
+            };
+        });
+    };
+
     const handleQuickAdd = (category: ContentCategory) => {
         setActiveCategory(category);
-        if (category === 'saas' || category === 'longform') {
+        if (category === 'clients') {
+            return;
+        }
+        if (category === 'saas' || category === 'longform' || category === 'podcast') {
             addVideoItem(category);
         } else if (category === 'shortform') {
             addShortForm();
@@ -463,8 +534,10 @@ const Admin: React.FC = () => {
     const activeMetaCount =
         activeCategory === 'overview'
             ? `${
+                  (editData.clients?.length || 0) +
                   (editData.saas?.length || 0) +
                   (editData.longform?.length || 0) +
+                  (editData.podcast?.length || 0) +
                   (editData.shortform?.length || 0) +
                   (editData.testimonials?.length || 0)
               } items`
@@ -476,6 +549,8 @@ const Admin: React.FC = () => {
                   const n =
                       activeCategory === 'testimonials'
                           ? editData.testimonials?.length || 0
+                          : activeCategory === 'clients'
+                          ? editData.clients?.length || 0
                           : editData[activeCategory]?.length || 0;
                   return `${n} ${n === 1 ? 'item' : 'items'}`;
               })();
@@ -607,6 +682,19 @@ const Admin: React.FC = () => {
                             />
                         )}
 
+                        {activeCategory === 'clients' && (
+                            <ClientsEditor
+                                items={editData.clients || []}
+                                getAuthToken={() => user.getIdToken()}
+                                onUpdate={updateClient}
+                                onReplaceItem={replaceClient}
+                                onAdd={addClient}
+                                onRemove={removeClient}
+                                onMove={moveClient}
+                                onNotify={showToast}
+                            />
+                        )}
+
                         {activeCategory === 'saas' && (
                             <VideoCategoryEditor
                                 title="SaaS Explainer Videos"
@@ -632,6 +720,20 @@ const Admin: React.FC = () => {
                                 onAdd={() => addVideoItem('longform')}
                                 onRemove={(idx) => removeVideoItem('longform', idx)}
                                 onMove={(from, to) => moveVideoItem('longform', from, to)}
+                            />
+                        )}
+
+                        {activeCategory === 'podcast' && (
+                            <VideoCategoryEditor
+                                title="Podcast Edits"
+                                description={CATEGORY_META.podcast.description}
+                                items={editData.podcast || []}
+                                onUpdate={(idx, field, val) =>
+                                    updateVideoItem('podcast', idx, field, val)
+                                }
+                                onAdd={() => addVideoItem('podcast')}
+                                onRemove={(idx) => removeVideoItem('podcast', idx)}
+                                onMove={(from, to) => moveVideoItem('podcast', from, to)}
                             />
                         )}
 

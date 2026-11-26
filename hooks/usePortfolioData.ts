@@ -17,11 +17,21 @@ export interface TestimonialItem {
     proofImage?: string;
 }
 
+export interface ClientItem {
+    name: string;
+    stat: string;
+    img: string;
+    profileUrl?: string;
+    platform?: string;
+}
+
 export interface PortfolioData {
     saas: VideoItem[];
     longform: VideoItem[];
+    podcast: VideoItem[];
     shortform: string[];
     testimonials: TestimonialItem[];
+    clients: ClientItem[];
 }
 
 const DEFAULT_DATA: PortfolioData = {
@@ -77,6 +87,32 @@ const DEFAULT_DATA: PortfolioData = {
             projectUrl: "#"
         }
     ],
+    podcast: [
+        {
+            videoId: "DbiVatmJg6g",
+            title: "Podcast Edit",
+            description: "High-retention podcast storytelling",
+            projectUrl: "#"
+        },
+        {
+            videoId: "ItIw3BdKTT8",
+            title: "Podcast Edit",
+            description: "Engaging multi-cam podcast production",
+            projectUrl: "#"
+        },
+        {
+            videoId: "_2QLT30h9LM",
+            title: "Podcast Edit",
+            description: "Dynamic visual pacing and motion graphics",
+            projectUrl: "#"
+        },
+        {
+            videoId: "d9JyL3jzNww",
+            title: "Podcast Edit",
+            description: "Clean narrative podcast episode edit",
+            projectUrl: "#"
+        }
+    ],
     shortform: [
         "https://res.cloudinary.com/df5rgwdng/video/upload/v1777380889/Day_10_v3_mzaoyp.mp4",
         "https://res.cloudinary.com/df5rgwdng/video/upload/v1776639696/nov_1st_kdsol2.mov",
@@ -89,7 +125,37 @@ const DEFAULT_DATA: PortfolioData = {
         { quote: "Incredible work! This is exactly what I was looking for. The quality is insane, and the fast delivery makes it even more impressive. Amazing job, mate!", author: "Carlo Smolders", role: "Youtuber & Creator", image: "https://res.cloudinary.com/df5rgwdng/image/upload/v1774393227/BzK24ZikXCqyabOzlDt8R9Q5rDA_rohyw4.webp" },
         { quote: "The video was edited exceptionally well, with great attention to detail. I’m also impressed by the fast turnaround—fantastic work!", author: "Rayan", role: "Channel Manager", image: "https://res.cloudinary.com/df5rgwdng/image/upload/v1774393227/faggCnasOmNAlEJrLlZ3YysFNU_vfosyt.webp" },
         { quote: "You really delivered on this one—super impressive work! The smooth animations and well-timed keyframes look fantastic.", author: "Yash", role: "Youtuber & Channel owner", image: "https://res.cloudinary.com/df5rgwdng/image/upload/v1774393227/EEtfmg54ZFMMO7x2dNCrqf88_psm2mi.webp" },
-        { quote: "Excellent work. He made the edits exactly as I expected and delivered everything on time. Really happy with the final result.", author: "Jordan Lee", role: "Content Creator", image: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&h=150&fit=crop&crop=face" }
+        { quote: "Excellent work. He made the edits exactly as I expected and delivered everything on time. Really happy with the final result.", author: "Jordan Lee", role: "Content Creator", image: "" }
+    ],
+    clients: [
+        {
+            name: 'Moe Hayek',
+            stat: '22.8K Followers',
+            img: 'https://res.cloudinary.com/df5rgwdng/image/upload/v1774390101/high-1774389960_ehpvh9.jpg',
+            profileUrl: '',
+            platform: 'Instagram',
+        },
+        {
+            name: 'Jack Roberts',
+            stat: '170k Subscribers',
+            img: 'https://res.cloudinary.com/df5rgwdng/image/upload/v1774390325/479499375_622414950386874_6207510539453852578_n_ru9tnj.jpg',
+            profileUrl: '',
+            platform: 'YouTube',
+        },
+        {
+            name: 'Max Sturtevant',
+            stat: '30k Subscribers',
+            img: 'https://res.cloudinary.com/df5rgwdng/image/upload/v1774393227/BzK24ZikXCqyabOzlDt8R9Q5rDA_rohyw4.webp',
+            profileUrl: '',
+            platform: 'YouTube',
+        },
+        {
+            name: 'Brandon Bryant',
+            stat: '30k Subscribers',
+            img: 'https://res.cloudinary.com/df5rgwdng/image/upload/v1774390101/high-1774389960_ehpvh9.jpg',
+            profileUrl: '',
+            platform: 'YouTube',
+        },
     ]
 };
 
@@ -102,7 +168,13 @@ export const usePortfolioData = () => {
         
         const unsubscribe = onSnapshot(docRef, (docSnap) => {
             if (docSnap.exists()) {
-                setData({ ...DEFAULT_DATA, ...docSnap.data() } as PortfolioData);
+                const raw = docSnap.data();
+                setData({
+                    ...DEFAULT_DATA,
+                    ...raw,
+                    podcast: Array.isArray(raw.podcast) ? raw.podcast : DEFAULT_DATA.podcast,
+                    clients: Array.isArray(raw.clients) ? raw.clients : DEFAULT_DATA.clients,
+                } as PortfolioData);
             }
             setLoading(false);
         }, (error) => {
@@ -117,10 +189,18 @@ export const usePortfolioData = () => {
         const docRef = doc(db, 'portfolio', 'data');
         try {
             await setDoc(docRef, {
-                saas: newData.saas || [],
-                longform: newData.longform || [],
-                shortform: newData.shortform || [],
-                testimonials: newData.testimonials || [],
+                saas: (newData.saas || []).slice(0, 100),
+                longform: (newData.longform || []).slice(0, 100),
+                podcast: (newData.podcast || []).slice(0, 100),
+                shortform: (newData.shortform || []).slice(0, 100),
+                testimonials: (newData.testimonials || []).slice(0, 100),
+                clients: (newData.clients || []).slice(0, 100).map((client) => ({
+                    name: String(client.name || '').trim().slice(0, 80),
+                    stat: String(client.stat || '').trim().slice(0, 60),
+                    img: String(client.img || '').trim().slice(0, 1000),
+                    profileUrl: String(client.profileUrl || '').trim().slice(0, 500),
+                    platform: String(client.platform || '').trim().slice(0, 40),
+                })),
             });
         } catch (error) {
             handleFirestoreError(error, OperationType.WRITE, 'portfolio/data');

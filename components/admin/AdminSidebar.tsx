@@ -3,8 +3,10 @@ import { User } from 'firebase/auth';
 import {
     LayoutGrid,
     BarChart3,
+    Users,
     Sparkles,
     Film,
+    Mic,
     Smartphone,
     MessageSquareQuote,
     ExternalLink,
@@ -16,8 +18,10 @@ import { PortfolioData } from '../../hooks/usePortfolioData';
 export type AdminCategory =
     | 'overview'
     | 'analytics'
+    | 'clients'
     | 'saas'
     | 'longform'
+    | 'podcast'
     | 'shortform'
     | 'testimonials';
 
@@ -44,6 +48,13 @@ export const CATEGORY_META: Record<
         icon: React.ComponentType<{ className?: string }>;
     }
 > = {
+    clients: {
+        label: 'My Clients',
+        shortLabel: 'My Clients',
+        description: 'Scrolling marquee of featured clients auto-imported from social profile links.',
+        itemSingular: 'Client',
+        icon: Users,
+    },
     saas: {
         label: 'SaaS Explainer',
         shortLabel: 'SaaS Explainer',
@@ -54,9 +65,16 @@ export const CATEGORY_META: Record<
     longform: {
         label: 'Long Form',
         shortLabel: 'Long Form',
-        description: 'High-retention YouTube storytelling, documentaries, and podcast edits.',
+        description: 'High-retention YouTube storytelling, documentaries, and deep dives.',
         itemSingular: 'Video',
         icon: Film,
+    },
+    podcast: {
+        label: 'Podcast',
+        shortLabel: 'Podcast',
+        description: 'Multi-cam podcast episodes, dynamic intros, and visual podcast edits.',
+        itemSingular: 'Video',
+        icon: Mic,
     },
     shortform: {
         label: 'Short Form',
@@ -68,15 +86,17 @@ export const CATEGORY_META: Record<
     testimonials: {
         label: 'Client Love',
         shortLabel: 'Client Love',
-        description: 'Client testimonials, profile portraits, and screenshot proof.',
-        itemSingular: 'Testimonial',
+        description: 'Masonry wall of client feedback screenshots from Discord, Slack, and DMs.',
+        itemSingular: 'Screenshot',
         icon: MessageSquareQuote,
     },
 };
 
 const CATEGORY_ORDER: ContentCategory[] = [
+    'clients',
     'saas',
     'longform',
+    'podcast',
     'shortform',
     'testimonials',
 ];
@@ -97,14 +117,21 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     const [avatarError, setAvatarError] = useState(false);
 
     const counts: Record<ContentCategory, number> = {
+        clients: data.clients?.length || 0,
         saas: data.saas?.length || 0,
         longform: data.longform?.length || 0,
+        podcast: data.podcast?.length || 0,
         shortform: data.shortform?.length || 0,
         testimonials: data.testimonials?.length || 0,
     };
 
     const totalItems =
-        counts.saas + counts.longform + counts.shortform + counts.testimonials;
+        counts.clients +
+        counts.saas +
+        counts.longform +
+        counts.podcast +
+        counts.shortform +
+        counts.testimonials;
 
     const handleSelect = (category: AdminCategory) => {
         onSelectCategory(category);
@@ -227,7 +254,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
                             Categories
                         </span>
                         <span className="text-[11px] font-mono tabular-nums text-zinc-600">
-                            4 sections
+                            6 sections
                         </span>
                     </div>
                     <ul className="space-y-1">

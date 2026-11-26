@@ -35,6 +35,7 @@ const SECTION_ORDER = [
     'Showreel',
     'SaaS Explainer',
     'Long Form',
+    'Podcast',
     'Short Form',
     'Process',
     'Client Love',
