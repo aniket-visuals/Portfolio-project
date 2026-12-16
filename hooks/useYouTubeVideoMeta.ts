@@ -66,6 +66,8 @@ export function useYouTubeVideoMeta(videoIds: string[]) {
                         `/api/youtube-video-meta?v=2&ids=${encodeURIComponent(chunk.join(','))}`
                     );
                     if (!resp.ok) continue;
+                    const ct = resp.headers.get('content-type') || '';
+                    if (!ct.includes('application/json')) continue;
                     const payload = (await resp.json()) as {
                         items?: Record<string, YouTubeVideoMeta>;
                     };
