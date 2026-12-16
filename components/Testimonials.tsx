@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { usePortfolioData } from '../hooks/usePortfolioData';
 import { ChevronLeft, ChevronRight, X, Maximize2, MessageSquareQuote } from 'lucide-react';
 import { CLIENT_LOVE_PLACEHOLDERS as PLACEHOLDER_SCREENSHOTS } from './clientLovePlaceholders';
@@ -82,6 +83,7 @@ const ScreenshotTile: React.FC<{
 const Testimonials: React.FC = () => {
     const { data } = usePortfolioData();
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
+    const [modalImgFailed, setModalImgFailed] = useState(false);
 
     const wallItems: WallScreenshot[] = useMemo(() => {
         const list = data.testimonials || [];
@@ -107,7 +109,13 @@ const Testimonials: React.FC = () => {
         }));
     }, [data.testimonials]);
 
-    // Keyboard navigation inside lightbox modal
+    const activeItem = activeIndex !== null ? wallItems[activeIndex] : null;
+
+    useEffect(() => {
+        setModalImgFailed(false);
+    }, [activeItem?.src, activeIndex]);
+
+    // Keyboard navigation and scroll lock inside lightbox modal
     useEffect(() => {
         if (activeIndex === null) return;
 
@@ -127,15 +135,145 @@ const Testimonials: React.FC = () => {
             }
         };
 
+        const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
         window.addEventListener('keydown', handleKeyDown);
         return () => {
-            document.body.style.overflow = 'auto';
+            document.body.style.overflow = prevOverflow;
             window.removeEventListener('keydown', handleKeyDown);
         };
     }, [activeIndex, wallItems.length]);
 
-    const activeItem = activeIndex !== null ? wallItems[activeIndex] : null;
+    const modal =
+        activeItem && activeIndex !== null ? (
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Client feedback preview"
+                className="fixed inset-0 z-[999] h-[100dvh] w-screen overflow-hidden flex flex-col items-center justify-between bg-black/92 backdrop-blur-md p-4 sm:p-6 md:p-8 gap-3 sm:gap-5"
+                onClick={() => setActiveIndex(null)}
+            >
+                {/* Top Bar inside Modal */}
+                <div
+                    className="shrink-0 w-full max-w-5xl flex items-center justify-between gap-4 text-xs text-zinc-400"
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono tabular-nums text-[#fcb632]">
+                            {String(activeIndex + 1).padStart(2, '0')} /{' '}
+                            {String(wallItems.length).padStart(2, '0')}
+                        </span>
+                        {activeItem.author && (
+                            <>
+                                <span aria-hidden="true" className="text-zinc-600">
+                                    ·
+                                </span>
+                                <span className="text-white font-medium truncate">
+                                    {activeItem.author}
+                                </span>
+                            </>
+                        )}
+                        {activeItem.role && (
+                            <>
+                                <span aria-hidden="true" className="text-zinc-600 hidden sm:inline">
+                                    ·
+                                </span>
+                                <span className="text-zinc-400 truncate hidden sm:inline">
+                                    {activeItem.role}
+                                </span>
+                            </>
+                        )}
+                    </div>
+
+                    <button
+                        type="button"
+                        aria-label="Close preview"
+                        className="shrink-0 p-2 rounded-lg text-zinc-300 hover:text-white bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.1] transition-colors cursor-pointer"
+                        onClick={() => setActiveIndex(null)}
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+
+                {/* Image Stage + Prev/Next */}
+                <div
+                    className="relative flex-1 min-h-0 w-full max-w-5xl flex items-center justify-center sm:px-14"
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    {wallItems.length > 1 && (
+                        <button
+                            type="button"
+                            aria-label="Previous screenshot"
+                            onClick={() =>
+                                setActiveIndex(
+                                    (activeIndex - 1 + wallItems.length) %
+                                        wallItems.length
+                                )
+                            }
+                            className="absolute left-1 sm:left-0 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-[#121216]/90 hover:bg-[#1b1b22] border border-white/[0.14] flex items-center justify-center text-white shadow-lg transition-colors cursor-pointer"
+                        >
+                            <ChevronLeft className="w-5 h-5" />
+                        </button>
+                    )}
+
+                    <div className="max-h-full max-w-full rounded-2xl bg-[#0D0D10] p-2 sm:p-2.5 border border-white/[0.1] shadow-2xl flex items-center justify-center overflow-hidden">
+                        {!modalImgFailed ? (
+                            <img
+                                src={activeItem.src}
+                                alt={
+                                    activeItem.author
+                                        ? `Client feedback from ${activeItem.author}`
+                                        : 'Client feedback screenshot'
+                                }
+                                referrerPolicy="no-referrer"
+                                onError={() => setModalImgFailed(true)}
+                                className="block max-w-full max-h-[calc(100dvh-9rem)] w-auto h-auto object-contain rounded-xl select-none"
+                            />
+                        ) : (
+                            <div className="p-8 sm:p-10 max-w-md flex flex-col gap-3 bg-[#141418] rounded-xl text-left">
+                                <MessageSquareQuote className="w-6 h-6 text-[#fcb632]" />
+                                <p className="text-sm text-zinc-200 leading-relaxed">
+                                    {activeItem.quote
+                                        ? `“${activeItem.quote}”`
+                                        : 'Client feedback screenshot could not be loaded.'}
+                                </p>
+                                {activeItem.author && (
+                                    <div className="text-xs text-zinc-400">
+                                        <span className="text-white font-medium">
+                                            {activeItem.author}
+                                        </span>
+                                        {activeItem.role && (
+                                            <>
+                                                <span aria-hidden="true" className="mx-1.5 text-zinc-600">
+                                                    ·
+                                                </span>
+                                                <span>{activeItem.role}</span>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {wallItems.length > 1 && (
+                        <button
+                            type="button"
+                            aria-label="Next screenshot"
+                            onClick={() =>
+                                setActiveIndex((activeIndex + 1) % wallItems.length)
+                            }
+                            className="absolute right-1 sm:right-0 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-[#121216]/90 hover:bg-[#1b1b22] border border-white/[0.14] flex items-center justify-center text-white shadow-lg transition-colors cursor-pointer"
+                        >
+                            <ChevronRight className="w-5 h-5" />
+                        </button>
+                    )}
+                </div>
+
+                {/* Bottom Spacer for Visual Balance */}
+                <div className="shrink-0 h-1 sm:h-3" aria-hidden="true" />
+            </div>
+        ) : null;
 
     return (
         <section id="testimonials" className="py-20 px-4 relative overflow-hidden">
@@ -163,106 +301,7 @@ const Testimonials: React.FC = () => {
                 </div>
             </div>
 
-            {/* Fullscreen Lightbox Modal */}
-            {activeItem && activeIndex !== null && (
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Client feedback preview"
-                    className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/92 p-4 md:p-10 backdrop-blur-md"
-                    onClick={() => setActiveIndex(null)}
-                >
-                    {/* Top Bar inside Modal */}
-                    <div
-                        className="w-full max-w-4xl flex items-center justify-between mb-4 text-xs text-zinc-400"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono tabular-nums text-[#fcb632]">
-                                {String(activeIndex + 1).padStart(2, '0')} /{' '}
-                                {String(wallItems.length).padStart(2, '0')}
-                            </span>
-                            {activeItem.author && (
-                                <>
-                                    <span aria-hidden="true" className="text-zinc-600">
-                                        ·
-                                    </span>
-                                    <span className="text-white font-medium truncate">
-                                        {activeItem.author}
-                                    </span>
-                                </>
-                            )}
-                            {activeItem.role && (
-                                <>
-                                    <span aria-hidden="true" className="text-zinc-600 hidden sm:inline">
-                                        ·
-                                    </span>
-                                    <span className="text-zinc-400 truncate hidden sm:inline">
-                                        {activeItem.role}
-                                    </span>
-                                </>
-                            )}
-                        </div>
-
-                        <button
-                            type="button"
-                            aria-label="Close preview"
-                            className="p-2 rounded-lg text-zinc-300 hover:text-white bg-white/[0.08] hover:bg-white/[0.15] transition-colors"
-                            onClick={() => setActiveIndex(null)}
-                        >
-                            <X className="w-5 h-5" />
-                        </button>
-                    </div>
-
-                    {/* Image Stage + Prev/Next */}
-                    <div
-                        className="relative w-full max-w-4xl flex items-center justify-center"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {wallItems.length > 1 && (
-                            <button
-                                type="button"
-                                aria-label="Previous screenshot"
-                                onClick={() =>
-                                    setActiveIndex(
-                                        (activeIndex - 1 + wallItems.length) %
-                                            wallItems.length
-                                    )
-                                }
-                                className="absolute left-0 sm:-left-14 z-10 w-10 h-10 rounded-full bg-[#121216]/90 hover:bg-[#1b1b22] border border-white/[0.12] flex items-center justify-center text-white transition-colors"
-                            >
-                                <ChevronLeft className="w-5 h-5" />
-                            </button>
-                        )}
-
-                        <div className="rounded-2xl bg-[#0D0D10] p-2.5 border border-white/[0.1] shadow-2xl max-h-[78vh] overflow-hidden flex items-center justify-center">
-                            <img
-                                src={activeItem.src}
-                                alt={
-                                    activeItem.author
-                                        ? `Client feedback from ${activeItem.author}`
-                                        : 'Client feedback screenshot'
-                                }
-                                referrerPolicy="no-referrer"
-                                className="max-w-full max-h-[74vh] object-contain rounded-xl"
-                            />
-                        </div>
-
-                        {wallItems.length > 1 && (
-                            <button
-                                type="button"
-                                aria-label="Next screenshot"
-                                onClick={() =>
-                                    setActiveIndex((activeIndex + 1) % wallItems.length)
-                                }
-                                className="absolute right-0 sm:-right-14 z-10 w-10 h-10 rounded-full bg-[#121216]/90 hover:bg-[#1b1b22] border border-white/[0.12] flex items-center justify-center text-white transition-colors"
-                            >
-                                <ChevronRight className="w-5 h-5" />
-                            </button>
-                        )}
-                    </div>
-                </div>
-            )}
+            {modal && typeof document !== 'undefined' ? createPortal(modal, document.body) : null}
         </section>
     );
 };

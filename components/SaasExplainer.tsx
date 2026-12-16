@@ -9,8 +9,8 @@ const VideoCard: React.FC<{ item: VideoItem }> = ({ item }) => {
     const [isPlaying, setIsPlaying] = useState(false);
 
     return (
-        <div className="group hover-trigger flex flex-col gap-3">
-            <div className="relative aspect-video glass-panel rounded-lg overflow-hidden border border-white/5 transition-colors duration-300 group-hover:border-primary/40 bg-black">
+        <article className="group hover-trigger flex flex-col bg-[#0B0B0D] border border-white/[0.08] hover:border-primary/40 rounded-2xl p-2.5 sm:p-3 transition-colors duration-300 shadow-[0_10px_30px_rgba(0,0,0,0.35)]">
+            <div className="relative aspect-video rounded-xl overflow-hidden border border-white/[0.06] bg-black">
                 {!isPlaying ? (
                     <div 
                         className="absolute inset-0 cursor-pointer group/play"
@@ -19,6 +19,7 @@ const VideoCard: React.FC<{ item: VideoItem }> = ({ item }) => {
                         <img 
                             src={`https://i.ytimg.com/vi/${item.videoId}/maxresdefault.jpg`}
                             alt={item.title}
+                            referrerPolicy="no-referrer"
                             className="w-full h-full object-cover transition-transform duration-700 group-hover/play:scale-105"
                             onError={(e) => {
                                 // Fallback to lower res if maxres doesn't exist
@@ -44,22 +45,22 @@ const VideoCard: React.FC<{ item: VideoItem }> = ({ item }) => {
                 )}
             </div>
             
-            <div className="flex items-start justify-between px-1">
-                <div className="flex flex-col text-left mr-4">
-                    <h4 className="text-white font-semibold text-sm md:text-base">{item.title}</h4>
-                    <p className="text-gray-400 text-xs md:text-sm mt-0.5 line-clamp-1">{item.description}</p>
+            <div className="flex items-start justify-between gap-3 pt-3 pb-0.5 px-1">
+                <div className="flex flex-col text-left min-w-0">
+                    <h4 className="text-white font-semibold text-sm md:text-base truncate">{item.title}</h4>
+                    <p className="text-zinc-400 text-xs md:text-sm mt-0.5 line-clamp-1">{item.description}</p>
                 </div>
                 <a 
                     href={item.projectUrl} 
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-xs md:text-sm font-medium whitespace-nowrap group/link mt-0.5"
+                    className="flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors text-xs md:text-sm font-medium whitespace-nowrap shrink-0 group/link mt-0.5"
                 >
                     <ArrowUpRight className="w-3.5 h-3.5 md:w-4 md:h-4 transform group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5 transition-transform" />
                     See Project Details
                 </a>
             </div>
-        </div>
+        </article>
     );
 };
 

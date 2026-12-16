@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
     Plus,
     ArrowLeft,
@@ -233,6 +234,15 @@ const TestimonialsEditor: React.FC<TestimonialsEditorProps> = ({
         null
     );
 
+    useEffect(() => {
+        if (!lightbox) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setLightbox(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [lightbox]);
+
     const customCount = items.filter((i) => Boolean(i.proofImage?.trim())).length;
     const defaultCount = items.length - customCount;
 
@@ -414,40 +424,46 @@ const TestimonialsEditor: React.FC<TestimonialsEditorProps> = ({
             )}
 
             {/* Admin Lightbox Modal */}
-            {lightbox && (
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-6"
-                    onClick={() => setLightbox(null)}
-                >
-                    <div
-                        className="w-full max-w-3xl flex items-center justify-between mb-3 text-xs text-zinc-300"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <span className="font-medium truncate">{lightbox.label}</span>
-                        <button
-                            type="button"
-                            onClick={() => setLightbox(null)}
-                            aria-label="Close preview"
-                            className="p-2 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-white transition-colors"
-                        >
-                            <X className="w-4 h-4" />
-                        </button>
-                    </div>
-                    <div
-                        className="rounded-2xl bg-[#0D0D10] p-2.5 border border-white/[0.1] max-w-3xl max-h-[80vh]"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <img
-                            src={lightbox.src}
-                            alt={lightbox.label}
-                            referrerPolicy="no-referrer"
-                            className="max-w-full max-h-[74vh] object-contain rounded-xl"
-                        />
-                    </div>
-                </div>
-            )}
+            {lightbox && typeof document !== 'undefined'
+                ? createPortal(
+                      <div
+                          role="dialog"
+                          aria-modal="true"
+                          className="fixed inset-0 z-[999] h-[100dvh] w-screen overflow-hidden bg-black/90 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6 gap-4"
+                          onClick={() => setLightbox(null)}
+                      >
+                          <div
+                              className="shrink-0 w-full max-w-4xl flex items-center justify-between gap-4 text-xs text-zinc-300"
+                              onClick={(e) => e.stopPropagation()}
+                          >
+                              <span className="font-medium truncate">{lightbox.label}</span>
+                              <button
+                                  type="button"
+                                  onClick={() => setLightbox(null)}
+                                  aria-label="Close preview"
+                                  className="shrink-0 p-2 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-white transition-colors cursor-pointer"
+                              >
+                                  <X className="w-4 h-4" />
+                              </button>
+                          </div>
+                          <div className="flex-1 min-h-0 w-full max-w-4xl flex items-center justify-center">
+                              <div
+                                  className="max-h-full max-w-full rounded-2xl bg-[#0D0D10] p-2.5 border border-white/[0.1] overflow-hidden flex items-center justify-center"
+                                  onClick={(e) => e.stopPropagation()}
+                              >
+                                  <img
+                                      src={lightbox.src}
+                                      alt={lightbox.label}
+                                      referrerPolicy="no-referrer"
+                                      className="block max-w-full max-h-[calc(100dvh-8rem)] w-auto h-auto object-contain rounded-xl"
+                                  />
+                              </div>
+                          </div>
+                          <div className="shrink-0 h-1" aria-hidden="true" />
+                      </div>,
+                      document.body
+                  )
+                : null}
         </section>
     );
 };

@@ -125,8 +125,8 @@ const YouTubeGalleryCard: React.FC<{
     );
 
     return (
-        <article className="group flex flex-col gap-3.5">
-            <div className="relative aspect-video rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0B0D] transition-colors duration-200 group-hover:border-[#fcb632]/40">
+        <article className="group flex flex-col bg-[#0B0B0D] border border-white/[0.08] hover:border-[#fcb632]/40 rounded-2xl p-2.5 sm:p-3 transition-colors duration-200 shadow-[0_10px_30px_rgba(0,0,0,0.35)]">
+            <div className="relative aspect-video rounded-xl overflow-hidden border border-white/[0.06] bg-black">
                 {!isPlaying ? (
                     <button
                         type="button"
@@ -170,7 +170,7 @@ const YouTubeGalleryCard: React.FC<{
 
             {showChannelStats ? (
                 ytMetaLoading && !channelName && !viewsText ? (
-                    <div className="flex items-center justify-between gap-4 px-0.5 h-7">
+                    <div className="flex items-center justify-between gap-4 pt-3 pb-0.5 px-1">
                         <div className="flex items-center gap-2.5">
                             <span className="w-7 h-7 rounded-full bg-white/[0.06] animate-pulse shrink-0" />
                             <span className="h-3.5 w-32 rounded bg-white/[0.06] animate-pulse" />
@@ -178,7 +178,7 @@ const YouTubeGalleryCard: React.FC<{
                         <span className="h-3.5 w-20 rounded bg-white/[0.05] animate-pulse" />
                     </div>
                 ) : (channelName || viewsText) ? (
-                    <div className="flex items-center justify-between gap-4 px-0.5">
+                    <div className="flex items-center justify-between gap-4 pt-3 pb-0.5 px-1">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <span className="text-xs font-mono tabular-nums text-[#fcb632] shrink-0">
                                 {String(index + 1).padStart(2, '0')}
@@ -214,7 +214,7 @@ const YouTubeGalleryCard: React.FC<{
                     </div>
                 ) : null
             ) : (
-                <div className="flex items-start justify-between gap-4 px-0.5">
+                <div className="flex items-start justify-between gap-4 pt-3 pb-0.5 px-1">
                     <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2">
                             <span className="text-xs font-mono tabular-nums text-[#fcb632]">
@@ -265,8 +265,8 @@ const ShortFormGalleryCard: React.FC<{ videoUrl: string; index: number }> = ({
     };
 
     return (
-        <article className="flex flex-col gap-2.5">
-            <div className="group relative aspect-[9/16] rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0B0D] transition-colors duration-200 hover:border-[#fcb632]/40">
+        <article className="flex flex-col bg-[#0B0B0D] border border-white/[0.08] hover:border-[#fcb632]/40 rounded-2xl p-2 transition-colors duration-200 shadow-[0_10px_30px_rgba(0,0,0,0.35)]">
+            <div className="group relative aspect-[9/16] rounded-xl overflow-hidden border border-white/[0.06] bg-black">
                 <video
                     ref={videoRef}
                     className="w-full h-full object-cover"
@@ -293,7 +293,7 @@ const ShortFormGalleryCard: React.FC<{ videoUrl: string; index: number }> = ({
                     </div>
                 )}
             </div>
-            <div className="flex items-center justify-between px-0.5 text-xs text-zinc-500">
+            <div className="flex items-center justify-between pt-2.5 pb-0.5 px-1 text-xs text-zinc-500">
                 <span className="font-mono tabular-nums text-[#fcb632]">
                     {String(index + 1).padStart(2, '0')}
                 </span>

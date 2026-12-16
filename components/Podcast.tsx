@@ -70,8 +70,8 @@ const VideoCard: React.FC<{
     );
 
     return (
-        <div className="group hover-trigger flex flex-col gap-3">
-            <div className="relative aspect-video glass-panel rounded-lg overflow-hidden border border-white/5 transition-colors duration-300 group-hover:border-primary/40 bg-black">
+        <article className="group hover-trigger flex flex-col bg-[#0B0B0D] border border-white/[0.08] hover:border-primary/40 rounded-2xl p-2.5 sm:p-3 transition-colors duration-300 shadow-[0_10px_30px_rgba(0,0,0,0.35)]">
+            <div className="relative aspect-video rounded-xl overflow-hidden border border-white/[0.06] bg-black">
                 {!isPlaying ? (
                     <div
                         className="absolute inset-0 cursor-pointer group/play"
@@ -107,7 +107,7 @@ const VideoCard: React.FC<{
             </div>
 
             {metaLoading && !channelName && !viewsText ? (
-                <div className="flex items-center justify-between gap-3 px-1 h-7">
+                <div className="flex items-center justify-between gap-3 pt-3 pb-0.5 px-1">
                     <div className="flex items-center gap-2.5">
                         <span className="w-7 h-7 rounded-full bg-white/[0.06] animate-pulse shrink-0" />
                         <span className="h-3.5 w-28 rounded bg-white/[0.06] animate-pulse" />
@@ -115,7 +115,7 @@ const VideoCard: React.FC<{
                     <span className="h-3.5 w-20 rounded bg-white/[0.05] animate-pulse" />
                 </div>
             ) : (channelName || viewsText) ? (
-                <div className="flex items-center justify-between gap-4 px-1 text-left">
+                <div className="flex items-center justify-between gap-4 pt-3 pb-0.5 px-1 text-left">
                     {channelName ? (
                         hasChannelUrl && meta?.channelUrl ? (
                             <a
@@ -141,7 +141,7 @@ const VideoCard: React.FC<{
                     )}
                 </div>
             ) : null}
-        </div>
+        </article>
     );
 };
 
