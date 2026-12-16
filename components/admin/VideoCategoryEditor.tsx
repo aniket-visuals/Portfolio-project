@@ -9,6 +9,7 @@ import {
     Film,
     Play,
     X,
+    RefreshCw,
 } from 'lucide-react';
 import { VideoItem } from '../../hooks/usePortfolioData';
 
@@ -16,7 +17,9 @@ interface VideoCategoryEditorProps {
     title: string;
     description: string;
     items: VideoItem[];
+    showChannelMeta?: boolean;
     onUpdate: (index: number, field: keyof VideoItem, value: string) => void;
+    onSyncChannelMeta?: (index: number, videoId: string) => Promise<void>;
     onAdd: () => void;
     onRemove: (index: number) => void;
     onMove: (fromIndex: number, toIndex: number) => void;
@@ -92,13 +95,28 @@ const VideoCategoryEditor: React.FC<VideoCategoryEditorProps> = ({
     title,
     description,
     items,
+    showChannelMeta = false,
     onUpdate,
+    onSyncChannelMeta,
     onAdd,
     onRemove,
     onMove,
 }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [confirmDeleteIdx, setConfirmDeleteIdx] = useState<number | null>(null);
+    const [syncingIdx, setSyncingIdx] = useState<number | null>(null);
+
+    const handleSync = async (idx: number, vid: string) => {
+        if (!onSyncChannelMeta || syncingIdx !== null || !/^[a-zA-Z0-9_-]{11}$/.test(vid.trim())) {
+            return;
+        }
+        setSyncingIdx(idx);
+        try {
+            await onSyncChannelMeta(idx, vid.trim());
+        } finally {
+            setSyncingIdx(null);
+        }
+    };
 
     const normalizedQuery = searchQuery.trim().toLowerCase();
     const visibleItems = items
@@ -233,6 +251,29 @@ const VideoCategoryEditor: React.FC<VideoCategoryEditorProps> = ({
                                     </div>
 
                                     <div className="flex items-center gap-1.5 shrink-0">
+                                        {showChannelMeta &&
+                                            onSyncChannelMeta &&
+                                            /^[a-zA-Z0-9_-]{11}$/.test(item.videoId.trim()) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleSync(index, item.videoId)}
+                                                    disabled={syncingIdx === index}
+                                                    title="Sync channel name, logo, and views"
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-[#fcb632] hover:bg-white/[0.06] disabled:opacity-50 transition-colors whitespace-nowrap"
+                                                >
+                                                    <RefreshCw
+                                                        className={`w-3.5 h-3.5 ${
+                                                            syncingIdx === index
+                                                                ? 'animate-spin text-[#fcb632]'
+                                                                : ''
+                                                        }`}
+                                                    />
+                                                    <span className="hidden sm:inline">
+                                                        {syncingIdx === index ? 'Syncing...' : 'Sync Stats'}
+                                                    </span>
+                                                </button>
+                                            )}
+
                                         {!normalizedQuery && (
                                             <>
                                                 <button
@@ -321,13 +362,18 @@ const VideoCategoryEditor: React.FC<VideoCategoryEditorProps> = ({
                                             <input
                                                 type="text"
                                                 value={item.videoId}
-                                                onChange={(e) =>
-                                                    onUpdate(
-                                                        index,
-                                                        'videoId',
-                                                        extractYouTubeId(e.target.value)
-                                                    )
-                                                }
+                                                onChange={(e) => {
+                                                    const nextId = extractYouTubeId(e.target.value);
+                                                    onUpdate(index, 'videoId', nextId);
+                                                    if (
+                                                        showChannelMeta &&
+                                                        onSyncChannelMeta &&
+                                                        /^[a-zA-Z0-9_-]{11}$/.test(nextId) &&
+                                                        nextId !== item.videoId
+                                                    ) {
+                                                        handleSync(index, nextId);
+                                                    }
+                                                }}
                                                 placeholder="e.g. XfL5m4GHs3Y"
                                                 className="w-full bg-[#121215] border border-white/[0.1] rounded-lg px-3.5 py-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-[#fcb632]/70 focus:outline-none transition-colors"
                                             />
@@ -377,6 +423,39 @@ const VideoCategoryEditor: React.FC<VideoCategoryEditorProps> = ({
                                                 className="w-full bg-[#121215] border border-white/[0.1] rounded-lg px-3.5 py-2.5 text-sm font-mono text-zinc-200 placeholder:text-zinc-600 focus:border-[#fcb632]/70 focus:outline-none transition-colors"
                                             />
                                         </div>
+
+                                        {showChannelMeta && (
+                                            <>
+                                                <div>
+                                                    <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                                                        Channel Name (Auto-cached fallback)
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={item.channelName || ''}
+                                                        onChange={(e) =>
+                                                            onUpdate(index, 'channelName', e.target.value)
+                                                        }
+                                                        placeholder="e.g. Virlo"
+                                                        className="w-full bg-[#121215] border border-white/[0.1] rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#fcb632]/70 focus:outline-none transition-colors"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                                                        Views (Auto-cached fallback)
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={item.viewsFormatted || ''}
+                                                        onChange={(e) =>
+                                                            onUpdate(index, 'viewsFormatted', e.target.value)
+                                                        }
+                                                        placeholder="e.g. 1.6K views"
+                                                        className="w-full bg-[#121215] border border-white/[0.1] rounded-lg px-3.5 py-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-[#fcb632]/70 focus:outline-none transition-colors"
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             </article>

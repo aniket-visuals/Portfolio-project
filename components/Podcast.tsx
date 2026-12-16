@@ -149,7 +149,7 @@ const Podcast: React.FC = () => {
     const { data } = usePortfolioData();
     const ITEMS = useMemo(() => (data.podcast || []).slice(0, 4), [data.podcast]);
     const videoIds = useMemo(() => ITEMS.map((item) => item.videoId), [ITEMS]);
-    const { metaMap, loading: metaLoading } = useYouTubeVideoMeta(videoIds);
+    const { metaMap, loading: metaLoading } = useYouTubeVideoMeta(videoIds, ITEMS);
 
     return (
         <section id="podcast" className="py-10 px-4">

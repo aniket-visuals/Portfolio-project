@@ -7,6 +7,10 @@ export interface VideoItem {
     title: string;
     description: string;
     projectUrl: string;
+    channelName?: string;
+    channelUrl?: string;
+    channelAvatar?: string;
+    viewsFormatted?: string;
 }
 
 export interface TestimonialItem {
@@ -66,25 +70,41 @@ const DEFAULT_DATA: PortfolioData = {
             videoId: "VhxSYVyopy8",
             title: "Business Style Content",
             description: "Deep dive into tech history",
-            projectUrl: "#"
+            projectUrl: "#",
+            channelName: "Virlo",
+            channelUrl: "https://www.youtube.com/channel/UCHsDiW3P_nRqB2zqCzhhPNw",
+            channelAvatar: "https://yt3.ggpht.com/_46gU26DZK4GTI2vYPMbpMSqVD8RhcCTjcjCjlVBKzpfksAIFyszWQOfB4UI3bGAS7yfm5o9_A=s176-c-k-c0x00ffffff-no-rj",
+            viewsFormatted: "1.6K views"
         },
         {
             videoId: "BsHi-N_Gamw",
             title: "Business Style Content",
             description: "High retention storytelling",
-            projectUrl: "#"
+            projectUrl: "#",
+            channelName: "exceed",
+            channelUrl: "https://www.youtube.com/channel/UCAM5oKJbvLD91fZAP5N68MQ",
+            channelAvatar: "https://yt3.ggpht.com/f4tSjFzzgNssGNH7yAxDtb6E6WTasbs4flav-TpZMGWOh9ElDOMSlElTJo4BSnb7SHRGKQrEBw=s176-c-k-c0x00ffffff-no-rj",
+            viewsFormatted: "426 views"
         },
         {
             videoId: "tZSaGhFoEXc",
             title: "Business Style Content",
             description: "Engaging and fast-paced editing",
-            projectUrl: "#"
+            projectUrl: "#",
+            channelName: "Mohammed Adris",
+            channelUrl: "https://www.youtube.com/channel/UCpyn3cl5xNspAAPySvsjU1A",
+            channelAvatar: "https://yt3.ggpht.com/3KsHfQHq4eSMa3jQf01GfkYiysi1q7aWAQ6AsacI4hMRhg2ytGifoN0WyaekUWHf81QYE8l0d8A=s176-c-k-c0x00ffffff-no-rj",
+            viewsFormatted: "1.1K views"
         },
         {
             videoId: "We9n4yZDdKA",
             title: "Podcast Intro Edit",
             description: "Clear and concise visual learning",
-            projectUrl: "#"
+            projectUrl: "#",
+            channelName: "Editorsraj",
+            channelUrl: "https://www.youtube.com/channel/UCGova-XEwIypiyUHRKBZJwA",
+            channelAvatar: "https://yt3.ggpht.com/Z6Sk4QLhC0dWoLjJ9w2gb4M_TC8L3P4-5kHhqDKNz0MGhmdjRXvIgAtLa9LxhwbyXwE4G_58=s176-c-k-c0x00ffffff-no-rj",
+            viewsFormatted: "6 views"
         }
     ],
     podcast: [
@@ -92,25 +112,41 @@ const DEFAULT_DATA: PortfolioData = {
             videoId: "DbiVatmJg6g",
             title: "Podcast Edit",
             description: "High-retention podcast storytelling",
-            projectUrl: "#"
+            projectUrl: "#",
+            channelName: "ATTENTN",
+            channelUrl: "https://www.youtube.com/channel/UCk4qpzJOvduogn0BEgnwiLQ",
+            channelAvatar: "https://yt3.ggpht.com/6hAXml3pTqDJlhuex3BztrH7IgpxTR9_FOD_CGJs2FeDCSP-pY-8n4eGlL6cpvhC4VfX7AEbCg=s88-c-k-c0x00ffffff-no-rj",
+            viewsFormatted: "368K views"
         },
         {
             videoId: "ItIw3BdKTT8",
             title: "Podcast Edit",
             description: "Engaging multi-cam podcast production",
-            projectUrl: "#"
+            projectUrl: "#",
+            channelName: "ATTENTN",
+            channelUrl: "https://www.youtube.com/channel/UCk4qpzJOvduogn0BEgnwiLQ",
+            channelAvatar: "https://yt3.ggpht.com/6hAXml3pTqDJlhuex3BztrH7IgpxTR9_FOD_CGJs2FeDCSP-pY-8n4eGlL6cpvhC4VfX7AEbCg=s88-c-k-c0x00ffffff-no-rj",
+            viewsFormatted: "198K views"
         },
         {
             videoId: "_2QLT30h9LM",
             title: "Podcast Edit",
             description: "Dynamic visual pacing and motion graphics",
-            projectUrl: "#"
+            projectUrl: "#",
+            channelName: "ATTENTN",
+            channelUrl: "https://www.youtube.com/channel/UCk4qpzJOvduogn0BEgnwiLQ",
+            channelAvatar: "https://yt3.ggpht.com/6hAXml3pTqDJlhuex3BztrH7IgpxTR9_FOD_CGJs2FeDCSP-pY-8n4eGlL6cpvhC4VfX7AEbCg=s176-c-k-c0x00ffffff-no-rj",
+            viewsFormatted: "24.2K views"
         },
         {
             videoId: "d9JyL3jzNww",
             title: "Podcast Edit",
             description: "Clean narrative podcast episode edit",
-            projectUrl: "#"
+            projectUrl: "#",
+            channelName: "ATTENTN",
+            channelUrl: "https://www.youtube.com/channel/UCk4qpzJOvduogn0BEgnwiLQ",
+            channelAvatar: "https://yt3.ggpht.com/6hAXml3pTqDJlhuex3BztrH7IgpxTR9_FOD_CGJs2FeDCSP-pY-8n4eGlL6cpvhC4VfX7AEbCg=s88-c-k-c0x00ffffff-no-rj",
+            viewsFormatted: "5.5K views"
         }
     ],
     shortform: [
@@ -187,11 +223,34 @@ export const usePortfolioData = () => {
 
     const updateData = async (newData: PortfolioData) => {
         const docRef = doc(db, 'portfolio', 'data');
+        const sanitizeVideoList = (list: VideoItem[] = []) =>
+            list.slice(0, 100).map((item) => {
+                const cleaned: VideoItem = {
+                    videoId: String(item.videoId || '').trim().slice(0, 40),
+                    title: String(item.title || '').trim().slice(0, 140),
+                    description: String(item.description || '').trim().slice(0, 400),
+                    projectUrl: String(item.projectUrl || '#').trim().slice(0, 500),
+                };
+                if (item.channelName?.trim()) {
+                    cleaned.channelName = item.channelName.trim().slice(0, 100);
+                }
+                if (item.channelUrl?.trim().startsWith('https://')) {
+                    cleaned.channelUrl = item.channelUrl.trim().slice(0, 500);
+                }
+                if (item.channelAvatar?.trim().startsWith('https://')) {
+                    cleaned.channelAvatar = item.channelAvatar.trim().slice(0, 1000);
+                }
+                if (item.viewsFormatted?.trim()) {
+                    cleaned.viewsFormatted = item.viewsFormatted.trim().slice(0, 40);
+                }
+                return cleaned;
+            });
+
         try {
             await setDoc(docRef, {
-                saas: (newData.saas || []).slice(0, 100),
-                longform: (newData.longform || []).slice(0, 100),
-                podcast: (newData.podcast || []).slice(0, 100),
+                saas: sanitizeVideoList(newData.saas),
+                longform: sanitizeVideoList(newData.longform),
+                podcast: sanitizeVideoList(newData.podcast),
                 shortform: (newData.shortform || []).slice(0, 100),
                 testimonials: (newData.testimonials || []).slice(0, 100),
                 clients: (newData.clients || []).slice(0, 100).map((client) => ({

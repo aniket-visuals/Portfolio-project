@@ -149,7 +149,7 @@ const LongForm: React.FC = () => {
     const { data } = usePortfolioData();
     const ITEMS = useMemo(() => (data.longform || []).slice(0, 4), [data.longform]);
     const videoIds = useMemo(() => ITEMS.map((item) => item.videoId), [ITEMS]);
-    const { metaMap, loading: metaLoading } = useYouTubeVideoMeta(videoIds);
+    const { metaMap, loading: metaLoading } = useYouTubeVideoMeta(videoIds, ITEMS);
 
     return (
         <section className="py-10 px-4">

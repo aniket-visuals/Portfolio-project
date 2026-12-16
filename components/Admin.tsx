@@ -359,6 +359,58 @@ const Admin: React.FC = () => {
         });
     };
 
+    const syncVideoChannelMeta = async (
+        section: 'longform' | 'podcast',
+        index: number,
+        videoId: string
+    ) => {
+        try {
+            const resp = await fetch(
+                `/api/youtube-video-meta?v=2&ids=${encodeURIComponent(videoId)}`
+            );
+            const ct = resp.headers.get('content-type') || '';
+            if (!resp.ok || !ct.includes('application/json')) {
+                showToast('error', 'Could not fetch video stats right now.');
+                return;
+            }
+            const payload = (await resp.json()) as {
+                items?: Record<
+                    string,
+                    {
+                        channelName?: string;
+                        channelUrl?: string;
+                        channelAvatar?: string;
+                        viewsFormatted?: string;
+                    }
+                >;
+            };
+            const meta = payload?.items?.[videoId];
+            if (!meta || (!meta.channelName && !meta.viewsFormatted && !meta.channelAvatar)) {
+                showToast('info', 'Channel stats unavailable for this video ID — you can enter them manually.');
+                return;
+            }
+            setEditData((prev) => {
+                if (!prev) return prev;
+                const nextList = [...(prev[section] || [])];
+                if (!nextList[index]) return prev;
+                nextList[index] = {
+                    ...nextList[index],
+                    channelName: meta.channelName || nextList[index].channelName || '',
+                    channelUrl: meta.channelUrl || nextList[index].channelUrl || '',
+                    channelAvatar: meta.channelAvatar || nextList[index].channelAvatar || '',
+                    viewsFormatted: meta.viewsFormatted || nextList[index].viewsFormatted || '',
+                };
+                return { ...prev, [section]: nextList };
+            });
+            showToast(
+                'success',
+                `Synced ${meta.channelName || 'channel'}${meta.viewsFormatted ? ` · ${meta.viewsFormatted}` : ''}.`
+            );
+        } catch {
+            showToast('error', 'Could not fetch video stats right now.');
+        }
+    };
+
     // Short Form handlers
     const updateShortForm = (index: number, value: string) => {
         setEditData((prev) => {
@@ -714,8 +766,12 @@ const Admin: React.FC = () => {
                                 title="Long Form Content"
                                 description={CATEGORY_META.longform.description}
                                 items={editData.longform}
+                                showChannelMeta
                                 onUpdate={(idx, field, val) =>
                                     updateVideoItem('longform', idx, field, val)
+                                }
+                                onSyncChannelMeta={(idx, vid) =>
+                                    syncVideoChannelMeta('longform', idx, vid)
                                 }
                                 onAdd={() => addVideoItem('longform')}
                                 onRemove={(idx) => removeVideoItem('longform', idx)}
@@ -728,8 +784,12 @@ const Admin: React.FC = () => {
                                 title="Podcast Edits"
                                 description={CATEGORY_META.podcast.description}
                                 items={editData.podcast || []}
+                                showChannelMeta
                                 onUpdate={(idx, field, val) =>
                                     updateVideoItem('podcast', idx, field, val)
+                                }
+                                onSyncChannelMeta={(idx, vid) =>
+                                    syncVideoChannelMeta('podcast', idx, vid)
                                 }
                                 onAdd={() => addVideoItem('podcast')}
                                 onRemove={(idx) => removeVideoItem('podcast', idx)}

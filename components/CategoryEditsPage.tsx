@@ -342,7 +342,10 @@ const CategoryEditsPage: React.FC<CategoryEditsPageProps> = ({ category }) => {
         () => (showChannelStats ? videoItems.map((v) => v.videoId) : []),
         [showChannelStats, videoItems]
     );
-    const { metaMap: ytMetaMap, loading: ytMetaLoading } = useYouTubeVideoMeta(ytIdsToFetch);
+    const { metaMap: ytMetaMap, loading: ytMetaLoading } = useYouTubeVideoMeta(
+        ytIdsToFetch,
+        showChannelStats ? videoItems : undefined
+    );
 
     const filteredYouTube = useMemo(() => {
         if (category === 'shortform') return [];
