@@ -10,9 +10,7 @@ import SaasExplainer from './components/SaasExplainer';
 import ShortForm from './components/ShortForm';
 import LongForm from './components/LongForm';
 import Podcast from './components/Podcast';
-import Process from './components/Process';
 import Testimonials from './components/Testimonials';
-import FAQ from './components/FAQ';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
 import ScrollReveal from './components/ScrollReveal';
@@ -64,9 +62,7 @@ const Portfolio = () => {
                 <div data-track-section="Long Form"><ScrollReveal><LongForm /></ScrollReveal></div>
                 <div data-track-section="Podcast"><ScrollReveal><Podcast /></ScrollReveal></div>
                 <div data-track-section="Short Form"><ScrollReveal><ShortForm /></ScrollReveal></div>
-                <div data-track-section="Process"><ScrollReveal><Process /></ScrollReveal></div>
                 <div data-track-section="Client Love"><ScrollReveal><Testimonials /></ScrollReveal></div>
-                <div data-track-section="FAQ"><ScrollReveal><FAQ /></ScrollReveal></div>
                 <div data-track-section="Contact"><ScrollReveal><Contact /></ScrollReveal></div>
             </main>
             <ScrollReveal><Footer /></ScrollReveal>

@@ -60,17 +60,17 @@ const Hero: React.FC = () => {
 
                 <h1 className="text-[26px] md:text-[46px] lg:text-[66px] font-bold tracking-[1px] mb-4 leading-tight opacity-0 animate-slide-up-elastic font-['Bricolage_Grotesque']" style={{ animationDelay: '0.1s' }}>
                     <span className="relative inline-block -mt-[7px] -mb-[8px]">
-                        Make Your SaaS
+                        Your Next Partner
                         <span className="absolute -right-[1.1em] top-0 text-primary animate-float">✦</span>
                     </span>
                     <br />
                     <a href="#showreel" className="text-gradient hover-trigger cursor-pointer transition-opacity hover:opacity-80 font-['Bricolage_Grotesque']">
-                        Impossible to Ignore
+                        In Content Creation
                     </a>
                 </h1>
 
                 <p className="text-gray-400 text-sm mb-8 max-w-xl mx-auto leading-relaxed opacity-0 animate-slide-up-elastic" style={{ animationDelay: '0.2s' }}>
-                    I create motion graphics, SaaS videos, VSLs, and business content that turn complex ideas into engaging stories.
+                    Handling everything your brand needs to grow online.
                 </p>
 
                 <div className="flex flex-row items-center justify-center gap-4 mb-12 opacity-0 animate-slide-up-elastic" style={{ animationDelay: '0.3s' }}>
