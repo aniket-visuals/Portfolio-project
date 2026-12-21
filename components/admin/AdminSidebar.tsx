@@ -101,7 +101,7 @@ const CATEGORY_ORDER: ContentCategory[] = [
     'testimonials',
 ];
 
-const LOGO_URL = 'https://res.cloudinary.com/df5rgwdng/image/upload/v1787059763/Logo_Dark_sfcl1j.png';
+const LOGO_URL = 'https://ik.imagekit.io/nxo4uhz3l/Portfolio/Logo%20Dark.png';
 
 const AdminSidebar: React.FC<AdminSidebarProps> = ({
     activeCategory,

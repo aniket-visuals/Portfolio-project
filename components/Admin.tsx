@@ -41,7 +41,7 @@ import AnalyticsPanel from './admin/AnalyticsPanel';
 
 const ADMIN_EMAIL = 'aniketrajcargal123@gmail.com';
 const LOGO_URL =
-    'https://res.cloudinary.com/df5rgwdng/image/upload/v1787059763/Logo_Dark_sfcl1j.png';
+    'https://ik.imagekit.io/nxo4uhz3l/Portfolio/Logo%20Dark.png';
 
 interface ToastMessage {
     type: 'success' | 'error' | 'info';

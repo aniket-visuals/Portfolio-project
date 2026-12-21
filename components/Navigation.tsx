@@ -78,7 +78,7 @@ const Navigation: React.FC = () => {
                      <div className="absolute inset-0 rounded-full shadow-[inset_0_0_15px_rgba(245,169,0,0.1)] pointer-events-none"></div>
                      <a href="#" onClick={(e) => scrollTo(e, 'root')} className="w-full h-full p-[2.5px] relative z-10">
                         <img 
-                            src="https://res.cloudinary.com/df5rgwdng/image/upload/v1787059763/Logo_Dark_sfcl1j.png" 
+                            src="https://ik.imagekit.io/nxo4uhz3l/Portfolio/Logo%20Dark.png" 
                             alt="Logo" 
                             className="w-full h-full object-cover rounded-full" 
                         />
@@ -140,7 +140,7 @@ const Navigation: React.FC = () => {
                 <div className="z-20 flex items-center justify-center w-12 h-12 rounded-full bg-[#0a0a0a]/90 backdrop-blur-2xl border border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.1)] ring-1 ring-[#F5A900]/20 overflow-hidden">
                      <a href="#" onClick={(e) => scrollTo(e, 'root')} className="w-full h-full p-[2px]">
                         <img 
-                            src="https://res.cloudinary.com/df5rgwdng/image/upload/v1787059763/Logo_Dark_sfcl1j.png" 
+                            src="https://ik.imagekit.io/nxo4uhz3l/Portfolio/Logo%20Dark.png" 
                             alt="Logo" 
                             className="w-full h-full object-cover rounded-full" 
                         />
