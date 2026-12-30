@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
     Plus,
     Trash2,
@@ -6,21 +6,19 @@ import {
     ArrowRight,
     Smartphone,
     Play,
-    Pause,
     ExternalLink,
 } from 'lucide-react';
 import {
     extractYouTubeShortId,
     extractGoogleDriveFileId,
-    getYouTubeShortEmbedUrl,
     getYouTubeShortWatchUrl,
     getYouTubeShortThumbnailUrl,
     getYouTubeShortFallbackThumbnailUrl,
-    getGoogleDriveEmbedUrl,
     getGoogleDriveViewUrl,
     getGoogleDriveThumbnailUrl,
     isSafeExternalUrl,
 } from '../../lib/shortFormVideo';
+import ShortVideoModal from '../ShortVideoModal';
 
 interface ShortFormEditorProps {
     items: string[];
@@ -38,8 +36,7 @@ const ShortVideoCard: React.FC<{
     onRemove: () => void;
     onMove: (toIndex: number) => void;
 }> = ({ url, index, total, onUpdate, onRemove, onMove }) => {
-    const videoRef = useRef<HTMLVideoElement | null>(null);
-    const [playing, setPlaying] = useState(false);
+    const [previewOpen, setPreviewOpen] = useState(false);
     const [videoError, setVideoError] = useState(false);
     const [thumbUrl, setThumbUrl] = useState('');
     const [thumbError, setThumbError] = useState(false);
@@ -48,7 +45,6 @@ const ShortVideoCard: React.FC<{
     const trimmedUrl = url.trim();
     const youtubeId = extractYouTubeShortId(trimmedUrl);
     const driveId = !youtubeId ? extractGoogleDriveFileId(trimmedUrl) : null;
-    const isEmbed = Boolean(youtubeId || driveId);
     const sourceLabel = youtubeId ? 'YouTube Short' : driveId ? 'Google Drive' : 'Direct Video';
     const safeLinkHref = youtubeId
         ? getYouTubeShortWatchUrl(youtubeId)
@@ -61,7 +57,7 @@ const ShortVideoCard: React.FC<{
     React.useEffect(() => {
         setVideoError(false);
         setThumbError(false);
-        setPlaying(false);
+        setPreviewOpen(false);
         if (youtubeId) {
             setThumbUrl(getYouTubeShortThumbnailUrl(youtubeId));
         } else if (driveId) {
@@ -71,20 +67,7 @@ const ShortVideoCard: React.FC<{
         }
     }, [trimmedUrl, youtubeId, driveId]);
 
-    const togglePlay = () => {
-        if (isEmbed) {
-            setPlaying((prev) => !prev);
-            return;
-        }
-        const video = videoRef.current;
-        if (!video) return;
-        if (video.paused) {
-            video.play().then(() => setPlaying(true)).catch(() => {});
-        } else {
-            video.pause();
-            setPlaying(false);
-        }
-    };
+    const canPreview = Boolean(youtubeId || driveId || (trimmedUrl && !videoError));
 
     return (
         <article className="bg-[#0B0B0D] border border-white/[0.08] hover:border-white/[0.14] rounded-xl p-4 flex flex-col gap-4 transition-colors">
@@ -168,55 +151,29 @@ const ShortVideoCard: React.FC<{
 
             {/* Video Preview Frame */}
             <div className="relative h-60 w-full rounded-lg overflow-hidden bg-[#111114] border border-white/[0.06] flex items-center justify-center">
-                {youtubeId || driveId ? (
-                    playing ? (
-                        <>
-                            <iframe
-                                src={
-                                    youtubeId
-                                        ? getYouTubeShortEmbedUrl(youtubeId, true)
-                                        : getGoogleDriveEmbedUrl(driveId!)
-                                }
-                                title={`${sourceLabel} ${index + 1}`}
-                                className="w-full h-full border-0"
-                                allow={
-                                    youtubeId
-                                        ? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
-                                        : 'autoplay; fullscreen'
-                                }
-                                allowFullScreen
+                {canPreview ? (
+                    <>
+                        {youtubeId ? (
+                            <img
+                                src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
+                                alt={`YouTube Short ${index + 1}`}
+                                referrerPolicy="no-referrer"
+                                onError={() => {
+                                    const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                    if (thumbUrl !== fallback) {
+                                        setThumbUrl(fallback);
+                                    }
+                                }}
+                                onLoad={(e) => {
+                                    const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                    if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
+                                        setThumbUrl(fallback);
+                                    }
+                                }}
+                                className="w-full h-full object-cover"
                             />
-                            <button
-                                type="button"
-                                onClick={togglePlay}
-                                className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/75 hover:bg-black/95 border border-white/[0.15] text-xs font-medium text-white transition-colors"
-                            >
-                                <Pause className="w-3 h-3 text-[#fcb632]" />
-                                <span>Close</span>
-                            </button>
-                        </>
-                    ) : (
-                        <>
-                            {youtubeId ? (
-                                <img
-                                    src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
-                                    alt={`YouTube Short ${index + 1}`}
-                                    referrerPolicy="no-referrer"
-                                    onError={() => {
-                                        const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
-                                        if (thumbUrl !== fallback) {
-                                            setThumbUrl(fallback);
-                                        }
-                                    }}
-                                    onLoad={(e) => {
-                                        const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
-                                        if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
-                                            setThumbUrl(fallback);
-                                        }
-                                    }}
-                                    className="w-full h-full object-cover"
-                                />
-                            ) : !thumbError && thumbUrl ? (
+                        ) : driveId ? (
+                            !thumbError && thumbUrl ? (
                                 <img
                                     src={thumbUrl}
                                     alt={`Google Drive video ${index + 1}`}
@@ -231,68 +188,34 @@ const ShortVideoCard: React.FC<{
                                         Google Drive video ready to preview
                                     </span>
                                 </div>
-                            )}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
-                            <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-                                <button
-                                    type="button"
-                                    onClick={togglePlay}
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-xs font-medium text-white transition-colors"
-                                >
-                                    <Play className="w-3 h-3 text-[#fcb632] fill-current" />
-                                    <span>Preview</span>
-                                </button>
-                                {safeLinkHref && (
-                                    <a
-                                        href={safeLinkHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        aria-label={`Open ${sourceLabel} in new tab`}
-                                        className="p-1.5 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-zinc-300 hover:text-white transition-colors"
-                                    >
-                                        <ExternalLink className="w-3.5 h-3.5" />
-                                    </a>
-                                )}
-                            </div>
-                        </>
-                    )
-                ) : trimmedUrl && !videoError ? (
-                    <>
-                        <video
-                            ref={videoRef}
-                            src={trimmedUrl}
-                            muted
-                            loop
-                            playsInline
-                            preload="metadata"
-                            onError={() => setVideoError(true)}
-                            className="w-full h-full object-cover"
-                        />
+                            )
+                        ) : (
+                            <video
+                                src={trimmedUrl}
+                                muted
+                                loop
+                                playsInline
+                                preload="metadata"
+                                onError={() => setVideoError(true)}
+                                className="w-full h-full object-cover pointer-events-none"
+                            />
+                        )}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
                         <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
                             <button
                                 type="button"
-                                onClick={togglePlay}
+                                onClick={() => setPreviewOpen(true)}
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-xs font-medium text-white transition-colors"
                             >
-                                {playing ? (
-                                    <>
-                                        <Pause className="w-3 h-3 text-[#fcb632]" />
-                                        <span>Pause</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Play className="w-3 h-3 text-[#fcb632] fill-current" />
-                                        <span>Preview</span>
-                                    </>
-                                )}
+                                <Play className="w-3 h-3 text-[#fcb632] fill-current" />
+                                <span>Preview</span>
                             </button>
                             {safeLinkHref && (
                                 <a
                                     href={safeLinkHref}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    aria-label="Open video URL in new tab"
+                                    aria-label={`Open ${sourceLabel} in new tab`}
                                     className="p-1.5 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-zinc-300 hover:text-white transition-colors"
                                 >
                                     <ExternalLink className="w-3.5 h-3.5" />
@@ -330,6 +253,13 @@ const ShortVideoCard: React.FC<{
                     </p>
                 )}
             </div>
+            {previewOpen && (
+                <ShortVideoModal
+                    videoUrl={trimmedUrl}
+                    title={`${sourceLabel} ${index + 1}`}
+                    onClose={() => setPreviewOpen(false)}
+                />
+            )}
         </article>
     );
 };

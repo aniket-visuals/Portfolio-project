@@ -1,27 +1,27 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePortfolioData } from '../hooks/usePortfolioData';
 import { ArrowRight, Play } from 'lucide-react';
 import {
     extractYouTubeShortId,
     extractGoogleDriveFileId,
-    getYouTubeShortEmbedUrl,
     getYouTubeShortThumbnailUrl,
     getYouTubeShortFallbackThumbnailUrl,
-    getGoogleDriveEmbedUrl,
     getGoogleDriveThumbnailUrl,
 } from '../lib/shortFormVideo';
+import ShortVideoModal from './ShortVideoModal';
 
-const ShortVideoItem: React.FC<{ videoUrl: string; index: number }> = ({ videoUrl, index }) => {
-    const [isPlaying, setIsPlaying] = useState(false);
+const ShortVideoCard: React.FC<{
+    videoUrl: string;
+    index: number;
+    onOpen: () => void;
+}> = ({ videoUrl, index, onOpen }) => {
     const [thumbUrl, setThumbUrl] = useState<string>('');
     const [thumbError, setThumbError] = useState(false);
-    const videoRef = useRef<HTMLVideoElement>(null);
     const youtubeId = extractYouTubeShortId(videoUrl);
     const driveId = !youtubeId ? extractGoogleDriveFileId(videoUrl) : null;
 
     React.useEffect(() => {
-        setIsPlaying(false);
         setThumbError(false);
         if (youtubeId) {
             setThumbUrl(getYouTubeShortThumbnailUrl(youtubeId));
@@ -32,133 +32,62 @@ const ShortVideoItem: React.FC<{ videoUrl: string; index: number }> = ({ videoUr
         }
     }, [youtubeId, driveId, videoUrl]);
 
-    const togglePlay = () => {
-        if (videoRef.current) {
-            if (videoRef.current.paused) {
-                videoRef.current.play().catch(() => {});
-            } else {
-                videoRef.current.pause();
-            }
-        }
-    };
-
-    if (youtubeId) {
-        return (
-            <div className="group hover-trigger relative aspect-[9/16] glass-panel rounded-lg overflow-hidden border border-white/5 bg-black transition-colors duration-300 hover:border-primary/40">
-                {!isPlaying ? (
-                    <button
-                        type="button"
-                        onClick={() => setIsPlaying(true)}
-                        aria-label={`Play YouTube Short ${index + 1}`}
-                        className="absolute inset-0 w-full h-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
-                    >
+    return (
+        <div className="group hover-trigger relative aspect-[9/16] glass-panel rounded-lg overflow-hidden border border-white/5 bg-black transition-colors duration-300 hover:border-primary/40">
+            <button
+                type="button"
+                onClick={onOpen}
+                aria-label={`Play Short ${index + 1}`}
+                className="absolute inset-0 w-full h-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+            >
+                {youtubeId ? (
+                    <img
+                        src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
+                        alt={`Short ${index + 1}`}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        onError={() => {
+                            const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                            if (thumbUrl !== fallback) {
+                                setThumbUrl(fallback);
+                            }
+                        }}
+                        onLoad={(e) => {
+                            const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                            if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
+                                setThumbUrl(fallback);
+                            }
+                        }}
+                    />
+                ) : driveId ? (
+                    !thumbError && thumbUrl ? (
                         <img
-                            src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
+                            src={thumbUrl}
                             alt={`Short ${index + 1}`}
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                            onError={() => {
-                                const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
-                                if (thumbUrl !== fallback) {
-                                    setThumbUrl(fallback);
-                                }
-                            }}
-                            onLoad={(e) => {
-                                const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
-                                if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
-                                    setThumbUrl(fallback);
-                                }
-                            }}
+                            onError={() => setThumbError(true)}
                         />
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/40 transition-colors duration-300 group-hover:bg-black/25">
-                            <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center pl-1 shadow-[0_0_30px_rgba(252,182,50,0.5)] transform group-hover:scale-110 transition-transform duration-300">
-                                <Play className="w-6 h-6 text-black fill-current" />
-                            </div>
-                        </div>
-                    </button>
+                    ) : (
+                        <div className="w-full h-full bg-[#111114]" />
+                    )
                 ) : (
-                    <iframe
-                        src={getYouTubeShortEmbedUrl(youtubeId, true)}
-                        title={`Short ${index + 1}`}
-                        className="w-full h-full absolute inset-0 border-0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowFullScreen
+                    <video
+                        className="w-full h-full object-cover pointer-events-none transition-transform duration-500 group-hover:scale-[1.03]"
+                        src={videoUrl}
+                        poster={videoUrl.replace(/\.[^.]+$/, '.jpg')}
+                        muted
+                        playsInline
+                        preload="metadata"
                     />
                 )}
-            </div>
-        );
-    }
 
-    if (driveId) {
-        return (
-            <div className="group hover-trigger relative aspect-[9/16] glass-panel rounded-lg overflow-hidden border border-white/5 bg-black transition-colors duration-300 hover:border-primary/40">
-                {!isPlaying ? (
-                    <button
-                        type="button"
-                        onClick={() => setIsPlaying(true)}
-                        aria-label={`Play Google Drive Short ${index + 1}`}
-                        className="absolute inset-0 w-full h-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
-                    >
-                        {!thumbError && thumbUrl ? (
-                            <img
-                                src={thumbUrl}
-                                alt={`Short ${index + 1}`}
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                                onError={() => setThumbError(true)}
-                            />
-                        ) : (
-                            <div className="w-full h-full bg-[#111114]" />
-                        )}
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/40 transition-colors duration-300 group-hover:bg-black/25">
-                            <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center pl-1 shadow-[0_0_30px_rgba(252,182,50,0.5)] transform group-hover:scale-110 transition-transform duration-300">
-                                <Play className="w-6 h-6 text-black fill-current" />
-                            </div>
-                        </div>
-                    </button>
-                ) : (
-                    <iframe
-                        src={getGoogleDriveEmbedUrl(driveId)}
-                        title={`Short ${index + 1}`}
-                        className="w-full h-full absolute inset-0 border-0"
-                        allow="autoplay; fullscreen"
-                        allowFullScreen
-                    />
-                )}
-            </div>
-        );
-    }
-
-    return (
-        <div className="group hover-trigger relative aspect-[9/16] glass-panel rounded-lg overflow-hidden border border-white/5 transition-colors duration-300 group-hover:border-primary/40">
-            <video 
-                ref={videoRef}
-                className="w-full h-full object-cover" 
-                src={videoUrl} 
-                title={`Short ${index}`} 
-                controls
-                playsInline
-                loop
-                poster={videoUrl.replace(/\.[^.]+$/, '.jpg')}
-                disablePictureInPicture
-                controlsList="nodownload noplaybackrate"
-                onPlay={() => setIsPlaying(true)}
-                onPause={() => setIsPlaying(false)}
-            ></video>
-            
-            {/* Overlay over the top 75% to allow click-to-pause without interfering with native controls at the bottom */}
-            <div 
-                className="absolute inset-x-0 top-0 h-[75%] cursor-pointer z-10"
-                onClick={togglePlay}
-            />
-
-            {!isPlaying && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/40 pointer-events-none transition-opacity duration-300 z-20">
+                <div className="absolute inset-0 flex items-center justify-center bg-black/35 transition-colors duration-300 group-hover:bg-black/20">
                     <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center pl-1 shadow-[0_0_30px_rgba(252,182,50,0.5)] transform group-hover:scale-110 transition-transform duration-300">
                         <Play className="w-6 h-6 text-black fill-current" />
                     </div>
                 </div>
-            )}
+            </button>
         </div>
     );
 };
@@ -166,6 +95,7 @@ const ShortVideoItem: React.FC<{ videoUrl: string; index: number }> = ({ videoUr
 const ShortForm: React.FC = () => {
     const { data } = usePortfolioData();
     const VIDEOS = (data.shortform || []).slice(0, 4);
+    const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
     return (
         <section id="short-form" className="py-10 px-4">
@@ -176,7 +106,12 @@ const ShortForm: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     {VIDEOS.map((videoUrl, index) => (
-                        <ShortVideoItem key={index} videoUrl={videoUrl} index={index} />
+                        <ShortVideoCard
+                            key={index}
+                            videoUrl={videoUrl}
+                            index={index}
+                            onOpen={() => setActiveIndex(index)}
+                        />
                     ))}
                 </div>
                 <div className="text-center mt-12">
@@ -188,6 +123,24 @@ const ShortForm: React.FC = () => {
                     </Link>
                 </div>
             </div>
+
+            {activeIndex !== null && VIDEOS[activeIndex] && (
+                <ShortVideoModal
+                    videoUrl={VIDEOS[activeIndex]}
+                    title={`Short ${activeIndex + 1} of ${VIDEOS.length}`}
+                    onClose={() => setActiveIndex(null)}
+                    onPrev={
+                        VIDEOS.length > 1
+                            ? () => setActiveIndex((prev) => (prev === null ? null : (prev - 1 + VIDEOS.length) % VIDEOS.length))
+                            : undefined
+                    }
+                    onNext={
+                        VIDEOS.length > 1
+                            ? () => setActiveIndex((prev) => (prev === null ? null : (prev + 1) % VIDEOS.length))
+                            : undefined
+                    }
+                />
+            )}
         </section>
     );
 };
