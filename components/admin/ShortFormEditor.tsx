@@ -11,10 +11,14 @@ import {
 } from 'lucide-react';
 import {
     extractYouTubeShortId,
+    extractGoogleDriveFileId,
     getYouTubeShortEmbedUrl,
     getYouTubeShortWatchUrl,
     getYouTubeShortThumbnailUrl,
     getYouTubeShortFallbackThumbnailUrl,
+    getGoogleDriveEmbedUrl,
+    getGoogleDriveViewUrl,
+    getGoogleDriveThumbnailUrl,
     isSafeExternalUrl,
 } from '../../lib/shortFormVideo';
 
@@ -38,28 +42,37 @@ const ShortVideoCard: React.FC<{
     const [playing, setPlaying] = useState(false);
     const [videoError, setVideoError] = useState(false);
     const [thumbUrl, setThumbUrl] = useState('');
+    const [thumbError, setThumbError] = useState(false);
     const [confirming, setConfirming] = useState(false);
 
     const trimmedUrl = url.trim();
     const youtubeId = extractYouTubeShortId(trimmedUrl);
+    const driveId = !youtubeId ? extractGoogleDriveFileId(trimmedUrl) : null;
+    const isEmbed = Boolean(youtubeId || driveId);
+    const sourceLabel = youtubeId ? 'YouTube Short' : driveId ? 'Google Drive' : 'Direct Video';
     const safeLinkHref = youtubeId
         ? getYouTubeShortWatchUrl(youtubeId)
+        : driveId
+        ? getGoogleDriveViewUrl(driveId)
         : isSafeExternalUrl(trimmedUrl)
         ? trimmedUrl
         : '';
 
     React.useEffect(() => {
         setVideoError(false);
+        setThumbError(false);
         setPlaying(false);
         if (youtubeId) {
             setThumbUrl(getYouTubeShortThumbnailUrl(youtubeId));
+        } else if (driveId) {
+            setThumbUrl(getGoogleDriveThumbnailUrl(driveId));
         } else {
             setThumbUrl('');
         }
-    }, [trimmedUrl, youtubeId]);
+    }, [trimmedUrl, youtubeId, driveId]);
 
     const togglePlay = () => {
-        if (youtubeId) {
+        if (isEmbed) {
             setPlaying((prev) => !prev);
             return;
         }
@@ -92,9 +105,7 @@ const ShortVideoCard: React.FC<{
                             <span aria-hidden="true" className="text-zinc-700">
                                 ·
                             </span>
-                            <span className="text-zinc-500 truncate">
-                                {youtubeId ? 'YouTube Short' : 'Direct Video'}
-                            </span>
+                            <span className="text-zinc-500 truncate">{sourceLabel}</span>
                         </>
                     )}
                 </div>
@@ -157,14 +168,22 @@ const ShortVideoCard: React.FC<{
 
             {/* Video Preview Frame */}
             <div className="relative h-60 w-full rounded-lg overflow-hidden bg-[#111114] border border-white/[0.06] flex items-center justify-center">
-                {youtubeId ? (
+                {youtubeId || driveId ? (
                     playing ? (
                         <>
                             <iframe
-                                src={getYouTubeShortEmbedUrl(youtubeId, true)}
-                                title={`YouTube Short ${index + 1}`}
+                                src={
+                                    youtubeId
+                                        ? getYouTubeShortEmbedUrl(youtubeId, true)
+                                        : getGoogleDriveEmbedUrl(driveId!)
+                                }
+                                title={`${sourceLabel} ${index + 1}`}
                                 className="w-full h-full border-0"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                allow={
+                                    youtubeId
+                                        ? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+                                        : 'autoplay; fullscreen'
+                                }
                                 allowFullScreen
                             />
                             <button
@@ -178,24 +197,41 @@ const ShortVideoCard: React.FC<{
                         </>
                     ) : (
                         <>
-                            <img
-                                src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
-                                alt={`YouTube Short ${index + 1}`}
-                                referrerPolicy="no-referrer"
-                                onError={() => {
-                                    const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
-                                    if (thumbUrl !== fallback) {
-                                        setThumbUrl(fallback);
-                                    }
-                                }}
-                                onLoad={(e) => {
-                                    const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
-                                    if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
-                                        setThumbUrl(fallback);
-                                    }
-                                }}
-                                className="w-full h-full object-cover"
-                            />
+                            {youtubeId ? (
+                                <img
+                                    src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
+                                    alt={`YouTube Short ${index + 1}`}
+                                    referrerPolicy="no-referrer"
+                                    onError={() => {
+                                        const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                        if (thumbUrl !== fallback) {
+                                            setThumbUrl(fallback);
+                                        }
+                                    }}
+                                    onLoad={(e) => {
+                                        const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                        if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
+                                            setThumbUrl(fallback);
+                                        }
+                                    }}
+                                    className="w-full h-full object-cover"
+                                />
+                            ) : !thumbError && thumbUrl ? (
+                                <img
+                                    src={thumbUrl}
+                                    alt={`Google Drive video ${index + 1}`}
+                                    referrerPolicy="no-referrer"
+                                    onError={() => setThumbError(true)}
+                                    className="w-full h-full object-cover"
+                                />
+                            ) : (
+                                <div className="flex flex-col items-center justify-center gap-2 text-zinc-500 p-4 text-center">
+                                    <Smartphone className="w-6 h-6 text-zinc-600" />
+                                    <span className="text-xs text-zinc-500">
+                                        Google Drive video ready to preview
+                                    </span>
+                                </div>
+                            )}
                             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
                             <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
                                 <button
@@ -211,7 +247,7 @@ const ShortVideoCard: React.FC<{
                                         href={safeLinkHref}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        aria-label="Open YouTube Short in new tab"
+                                        aria-label={`Open ${sourceLabel} in new tab`}
                                         className="p-1.5 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-zinc-300 hover:text-white transition-colors"
                                     >
                                         <ExternalLink className="w-3.5 h-3.5" />
@@ -270,7 +306,7 @@ const ShortVideoCard: React.FC<{
                         <span className="text-xs text-zinc-500">
                             {trimmedUrl
                                 ? 'Unable to preview video URL'
-                                : 'Paste a YouTube Shorts or video URL below'}
+                                : 'Paste a YouTube Shorts, Google Drive, or video URL below'}
                         </span>
                     </div>
                 )}
@@ -279,15 +315,20 @@ const ShortVideoCard: React.FC<{
             {/* URL Field */}
             <div>
                 <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    YouTube Shorts URL or Direct Video URL
+                    YouTube Shorts, Google Drive, or Direct Video URL
                 </label>
                 <input
                     type="text"
                     value={url}
                     onChange={(e) => onUpdate(e.target.value)}
-                    placeholder="https://youtube.com/shorts/... or https://res.cloudinary.com/..."
+                    placeholder="https://youtube.com/shorts/... or https://drive.google.com/file/d/..."
                     className="w-full bg-[#121215] border border-white/[0.1] rounded-lg px-3 py-2 text-xs font-mono text-zinc-200 placeholder:text-zinc-600 focus:border-[#fcb632]/70 focus:outline-none transition-colors"
                 />
+                {driveId && (
+                    <p className="mt-1.5 text-[11px] text-zinc-500">
+                        Set sharing on Drive to &ldquo;Anyone with the link&rdquo; so visitors can play it.
+                    </p>
+                )}
             </div>
         </article>
     );
@@ -309,7 +350,7 @@ const ShortFormEditor: React.FC<ShortFormEditorProps> = ({
                         Short Form Content
                     </h2>
                     <p className="text-sm text-zinc-400">
-                        YouTube Shorts or vertical MP4/MOV/Cloudinary links. First 4 appear on the homepage; 5+ appear on Explore More.
+                        YouTube Shorts, Google Drive videos, or vertical MP4/MOV/Cloudinary links. First 4 appear on the homepage; 5+ appear on Explore More.
                     </p>
                 </div>
 
@@ -331,7 +372,7 @@ const ShortFormEditor: React.FC<ShortFormEditorProps> = ({
                     <div className="space-y-1 max-w-sm mx-auto">
                         <h3 className="text-base font-semibold text-white">No short-form reels yet</h3>
                         <p className="text-sm text-zinc-400">
-                            Add a YouTube Shorts link or a direct MP4/MOV video URL to populate your vertical showcase.
+                            Add a YouTube Shorts link, Google Drive video link, or a direct MP4/MOV URL to populate your vertical showcase.
                         </p>
                     </div>
                     <button
