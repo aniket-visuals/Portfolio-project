@@ -9,6 +9,14 @@ import {
     Pause,
     ExternalLink,
 } from 'lucide-react';
+import {
+    extractYouTubeShortId,
+    getYouTubeShortEmbedUrl,
+    getYouTubeShortWatchUrl,
+    getYouTubeShortThumbnailUrl,
+    getYouTubeShortFallbackThumbnailUrl,
+    isSafeExternalUrl,
+} from '../../lib/shortFormVideo';
 
 interface ShortFormEditorProps {
     items: string[];
@@ -29,14 +37,32 @@ const ShortVideoCard: React.FC<{
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const [playing, setPlaying] = useState(false);
     const [videoError, setVideoError] = useState(false);
+    const [thumbUrl, setThumbUrl] = useState('');
     const [confirming, setConfirming] = useState(false);
+
+    const trimmedUrl = url.trim();
+    const youtubeId = extractYouTubeShortId(trimmedUrl);
+    const safeLinkHref = youtubeId
+        ? getYouTubeShortWatchUrl(youtubeId)
+        : isSafeExternalUrl(trimmedUrl)
+        ? trimmedUrl
+        : '';
 
     React.useEffect(() => {
         setVideoError(false);
         setPlaying(false);
-    }, [url]);
+        if (youtubeId) {
+            setThumbUrl(getYouTubeShortThumbnailUrl(youtubeId));
+        } else {
+            setThumbUrl('');
+        }
+    }, [trimmedUrl, youtubeId]);
 
     const togglePlay = () => {
+        if (youtubeId) {
+            setPlaying((prev) => !prev);
+            return;
+        }
         const video = videoRef.current;
         if (!video) return;
         if (video.paused) {
@@ -47,13 +73,11 @@ const ShortVideoCard: React.FC<{
         }
     };
 
-    const trimmedUrl = url.trim();
-
     return (
         <article className="bg-[#0B0B0D] border border-white/[0.08] hover:border-white/[0.14] rounded-xl p-4 flex flex-col gap-4 transition-colors">
             {/* Top Bar */}
             <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-2 text-xs min-w-0">
                     <span className="font-mono tabular-nums text-[#fcb632]">
                         {String(index + 1).padStart(2, '0')}
                     </span>
@@ -63,9 +87,19 @@ const ShortVideoCard: React.FC<{
                     <span className={index < 4 ? 'text-zinc-400' : 'text-[#fcb632]/90'}>
                         {index < 4 ? 'Homepage' : 'Explore More'}
                     </span>
+                    {trimmedUrl && (
+                        <>
+                            <span aria-hidden="true" className="text-zinc-700">
+                                ·
+                            </span>
+                            <span className="text-zinc-500 truncate">
+                                {youtubeId ? 'YouTube Short' : 'Direct Video'}
+                            </span>
+                        </>
+                    )}
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                     <button
                         type="button"
                         onClick={() => onMove(index - 1)}
@@ -123,7 +157,70 @@ const ShortVideoCard: React.FC<{
 
             {/* Video Preview Frame */}
             <div className="relative h-60 w-full rounded-lg overflow-hidden bg-[#111114] border border-white/[0.06] flex items-center justify-center">
-                {trimmedUrl && !videoError ? (
+                {youtubeId ? (
+                    playing ? (
+                        <>
+                            <iframe
+                                src={getYouTubeShortEmbedUrl(youtubeId, true)}
+                                title={`YouTube Short ${index + 1}`}
+                                className="w-full h-full border-0"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                allowFullScreen
+                            />
+                            <button
+                                type="button"
+                                onClick={togglePlay}
+                                className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/75 hover:bg-black/95 border border-white/[0.15] text-xs font-medium text-white transition-colors"
+                            >
+                                <Pause className="w-3 h-3 text-[#fcb632]" />
+                                <span>Close</span>
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <img
+                                src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
+                                alt={`YouTube Short ${index + 1}`}
+                                referrerPolicy="no-referrer"
+                                onError={() => {
+                                    const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                    if (thumbUrl !== fallback) {
+                                        setThumbUrl(fallback);
+                                    }
+                                }}
+                                onLoad={(e) => {
+                                    const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                    if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
+                                        setThumbUrl(fallback);
+                                    }
+                                }}
+                                className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
+                            <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                                <button
+                                    type="button"
+                                    onClick={togglePlay}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-xs font-medium text-white transition-colors"
+                                >
+                                    <Play className="w-3 h-3 text-[#fcb632] fill-current" />
+                                    <span>Preview</span>
+                                </button>
+                                {safeLinkHref && (
+                                    <a
+                                        href={safeLinkHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label="Open YouTube Short in new tab"
+                                        className="p-1.5 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-zinc-300 hover:text-white transition-colors"
+                                    >
+                                        <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                )}
+                            </div>
+                        </>
+                    )
+                ) : trimmedUrl && !videoError ? (
                     <>
                         <video
                             ref={videoRef}
@@ -154,15 +251,17 @@ const ShortVideoCard: React.FC<{
                                     </>
                                 )}
                             </button>
-                            <a
-                                href={trimmedUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label="Open video URL in new tab"
-                                className="p-1.5 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-zinc-300 hover:text-white transition-colors"
-                            >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
+                            {safeLinkHref && (
+                                <a
+                                    href={safeLinkHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label="Open video URL in new tab"
+                                    className="p-1.5 rounded-md bg-black/70 hover:bg-black/90 border border-white/[0.12] text-zinc-300 hover:text-white transition-colors"
+                                >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                            )}
                         </div>
                     </>
                 ) : (
@@ -171,7 +270,7 @@ const ShortVideoCard: React.FC<{
                         <span className="text-xs text-zinc-500">
                             {trimmedUrl
                                 ? 'Unable to preview video URL'
-                                : 'Paste a Cloudinary video URL below'}
+                                : 'Paste a YouTube Shorts or video URL below'}
                         </span>
                     </div>
                 )}
@@ -180,13 +279,13 @@ const ShortVideoCard: React.FC<{
             {/* URL Field */}
             <div>
                 <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Cloudinary Video URL
+                    YouTube Shorts URL or Direct Video URL
                 </label>
                 <input
                     type="text"
                     value={url}
                     onChange={(e) => onUpdate(e.target.value)}
-                    placeholder="https://res.cloudinary.com/..."
+                    placeholder="https://youtube.com/shorts/... or https://res.cloudinary.com/..."
                     className="w-full bg-[#121215] border border-white/[0.1] rounded-lg px-3 py-2 text-xs font-mono text-zinc-200 placeholder:text-zinc-600 focus:border-[#fcb632]/70 focus:outline-none transition-colors"
                 />
             </div>
@@ -210,7 +309,7 @@ const ShortFormEditor: React.FC<ShortFormEditorProps> = ({
                         Short Form Content
                     </h2>
                     <p className="text-sm text-zinc-400">
-                        Vertical Cloudinary reels. First 4 appear on the homepage; reels 5+ appear on the Explore More page.
+                        YouTube Shorts or vertical MP4/MOV/Cloudinary links. First 4 appear on the homepage; 5+ appear on Explore More.
                     </p>
                 </div>
 
@@ -232,7 +331,7 @@ const ShortFormEditor: React.FC<ShortFormEditorProps> = ({
                     <div className="space-y-1 max-w-sm mx-auto">
                         <h3 className="text-base font-semibold text-white">No short-form reels yet</h3>
                         <p className="text-sm text-zinc-400">
-                            Add a Cloudinary MP4 or MOV link to populate your vertical showcase.
+                            Add a YouTube Shorts link or a direct MP4/MOV video URL to populate your vertical showcase.
                         </p>
                     </div>
                     <button

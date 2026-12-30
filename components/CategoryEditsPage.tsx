@@ -4,6 +4,12 @@ import { ArrowLeft, ArrowUpRight, Play, Search, X, Film } from 'lucide-react';
 import { usePortfolioData, VideoItem } from '../hooks/usePortfolioData';
 import { useAnalyticsTracker } from '../hooks/useAnalyticsTracker';
 import { useYouTubeVideoMeta, YouTubeVideoMeta } from '../hooks/useYouTubeVideoMeta';
+import {
+    extractYouTubeShortId,
+    getYouTubeShortEmbedUrl,
+    getYouTubeShortThumbnailUrl,
+    getYouTubeShortFallbackThumbnailUrl,
+} from '../lib/shortFormVideo';
 import Footer from './Footer';
 
 export type EditGalleryCategory = 'saas' | 'longform' | 'podcast' | 'shortform';
@@ -253,7 +259,18 @@ const ShortFormGalleryCard: React.FC<{ videoUrl: string; index: number }> = ({
     index,
 }) => {
     const [isPlaying, setIsPlaying] = useState(false);
+    const [thumbUrl, setThumbUrl] = useState('');
     const videoRef = useRef<HTMLVideoElement>(null);
+    const youtubeId = extractYouTubeShortId(videoUrl);
+
+    useEffect(() => {
+        setIsPlaying(false);
+        if (youtubeId) {
+            setThumbUrl(getYouTubeShortThumbnailUrl(youtubeId));
+        } else {
+            setThumbUrl('');
+        }
+    }, [youtubeId, videoUrl]);
 
     const togglePlay = () => {
         if (!videoRef.current) return;
@@ -263,6 +280,61 @@ const ShortFormGalleryCard: React.FC<{ videoUrl: string; index: number }> = ({
             videoRef.current.pause();
         }
     };
+
+    if (youtubeId) {
+        return (
+            <article className="flex flex-col bg-[#0B0B0D] border border-white/[0.08] hover:border-[#fcb632]/40 rounded-2xl p-2 transition-colors duration-200 shadow-[0_10px_30px_rgba(0,0,0,0.35)]">
+                <div className="group relative aspect-[9/16] rounded-xl overflow-hidden border border-white/[0.06] bg-black">
+                    {!isPlaying ? (
+                        <button
+                            type="button"
+                            onClick={() => setIsPlaying(true)}
+                            aria-label={`Play YouTube Short ${index + 1}`}
+                            className="absolute inset-0 w-full h-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcb632]/70"
+                        >
+                            <img
+                                src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
+                                alt={`Short Form Edit ${index + 1}`}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                                onError={() => {
+                                    const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                    if (thumbUrl !== fallback) {
+                                        setThumbUrl(fallback);
+                                    }
+                                }}
+                                onLoad={(e) => {
+                                    const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                    if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
+                                        setThumbUrl(fallback);
+                                    }
+                                }}
+                            />
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/40 transition-colors duration-200 group-hover:bg-black/25">
+                                <div className="w-12 h-12 bg-[#fcb632] rounded-full flex items-center justify-center pl-0.5 shadow-[0_0_28px_rgba(252,182,50,0.4)] transform group-hover:scale-105 transition-transform duration-200">
+                                    <Play className="w-5 h-5 text-black fill-current" />
+                                </div>
+                            </div>
+                        </button>
+                    ) : (
+                        <iframe
+                            src={getYouTubeShortEmbedUrl(youtubeId, true)}
+                            title={`Short Form Edit ${index + 1}`}
+                            className="w-full h-full absolute inset-0 border-0"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowFullScreen
+                        />
+                    )}
+                </div>
+                <div className="flex items-center justify-between pt-2.5 pb-0.5 px-1 text-xs text-zinc-500">
+                    <span className="font-mono tabular-nums text-[#fcb632]">
+                        {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <span>YouTube Short</span>
+                </div>
+            </article>
+        );
+    }
 
     return (
         <article className="flex flex-col bg-[#0B0B0D] border border-white/[0.08] hover:border-[#fcb632]/40 rounded-2xl p-2 transition-colors duration-200 shadow-[0_10px_30px_rgba(0,0,0,0.35)]">

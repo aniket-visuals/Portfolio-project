@@ -79,7 +79,7 @@ export const CATEGORY_META: Record<
     shortform: {
         label: 'Short Form',
         shortLabel: 'Short Form',
-        description: 'Vertical Cloudinary reels showcased in the short-form showcase.',
+        description: 'YouTube Shorts and vertical video reels showcased in the short-form section.',
         itemSingular: 'Short',
         icon: Smartphone,
     },

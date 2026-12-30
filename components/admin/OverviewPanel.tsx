@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, Plus, BarChart3 } from 'lucide-react';
 import { PortfolioData } from '../../hooks/usePortfolioData';
+import { getShortFormPreviewLabel } from '../../lib/shortFormVideo';
 import { ContentCategory, CATEGORY_META } from './AdminSidebar';
 
 interface OverviewPanelProps {
@@ -165,8 +166,7 @@ const OverviewPanel: React.FC<OverviewPanelProps> = ({
                                     previewTitle =
                                         data.podcast[0].title || data.podcast[0].videoId;
                                 } else if (key === 'shortform' && data.shortform.length > 0) {
-                                    previewTitle =
-                                        data.shortform[0].split('/').pop() || 'Cloudinary Reel';
+                                    previewTitle = getShortFormPreviewLabel(data.shortform[0]);
                                 } else if (
                                     key === 'testimonials' &&
                                     data.testimonials?.length > 0

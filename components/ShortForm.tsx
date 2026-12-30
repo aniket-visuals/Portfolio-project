@@ -2,20 +2,84 @@ import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePortfolioData } from '../hooks/usePortfolioData';
 import { ArrowRight, Play } from 'lucide-react';
+import {
+    extractYouTubeShortId,
+    getYouTubeShortEmbedUrl,
+    getYouTubeShortThumbnailUrl,
+    getYouTubeShortFallbackThumbnailUrl,
+} from '../lib/shortFormVideo';
 
 const ShortVideoItem: React.FC<{ videoUrl: string; index: number }> = ({ videoUrl, index }) => {
     const [isPlaying, setIsPlaying] = useState(false);
+    const [thumbUrl, setThumbUrl] = useState<string>('');
     const videoRef = useRef<HTMLVideoElement>(null);
+    const youtubeId = extractYouTubeShortId(videoUrl);
+
+    React.useEffect(() => {
+        setIsPlaying(false);
+        if (youtubeId) {
+            setThumbUrl(getYouTubeShortThumbnailUrl(youtubeId));
+        } else {
+            setThumbUrl('');
+        }
+    }, [youtubeId, videoUrl]);
 
     const togglePlay = () => {
         if (videoRef.current) {
             if (videoRef.current.paused) {
-                videoRef.current.play();
+                videoRef.current.play().catch(() => {});
             } else {
                 videoRef.current.pause();
             }
         }
     };
+
+    if (youtubeId) {
+        return (
+            <div className="group hover-trigger relative aspect-[9/16] glass-panel rounded-lg overflow-hidden border border-white/5 bg-black transition-colors duration-300 hover:border-primary/40">
+                {!isPlaying ? (
+                    <button
+                        type="button"
+                        onClick={() => setIsPlaying(true)}
+                        aria-label={`Play YouTube Short ${index + 1}`}
+                        className="absolute inset-0 w-full h-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+                    >
+                        <img
+                            src={thumbUrl || getYouTubeShortFallbackThumbnailUrl(youtubeId)}
+                            alt={`Short ${index + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                            onError={() => {
+                                const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                if (thumbUrl !== fallback) {
+                                    setThumbUrl(fallback);
+                                }
+                            }}
+                            onLoad={(e) => {
+                                const fallback = getYouTubeShortFallbackThumbnailUrl(youtubeId);
+                                if (e.currentTarget.naturalWidth <= 120 && thumbUrl !== fallback) {
+                                    setThumbUrl(fallback);
+                                }
+                            }}
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/40 transition-colors duration-300 group-hover:bg-black/25">
+                            <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center pl-1 shadow-[0_0_30px_rgba(252,182,50,0.5)] transform group-hover:scale-110 transition-transform duration-300">
+                                <Play className="w-6 h-6 text-black fill-current" />
+                            </div>
+                        </div>
+                    </button>
+                ) : (
+                    <iframe
+                        src={getYouTubeShortEmbedUrl(youtubeId, true)}
+                        title={`Short ${index + 1}`}
+                        className="w-full h-full absolute inset-0 border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                    />
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className="group hover-trigger relative aspect-[9/16] glass-panel rounded-lg overflow-hidden border border-white/5 transition-colors duration-300 group-hover:border-primary/40">
