@@ -1,20 +1,9 @@
-import React, { useRef, useState } from 'react';
-import { Play } from 'lucide-react';
+import React from 'react';
+
+const MUX_PLAYBACK_ID = '8Qir9jcO8G02X7yw59thB3IwQqdPME00TEtvNheqHcUNg';
+const SHOWREEL_EMBED_URL = `https://player.mux.com/${MUX_PLAYBACK_ID}?autoplay=true&muted=true&loop=true&accent-color=%23fcb632&metadata-video-title=Showreel`;
 
 const Showreel: React.FC = () => {
-    const [isPlaying, setIsPlaying] = useState(false);
-    const videoRef = useRef<HTMLVideoElement>(null);
-
-    const togglePlay = () => {
-        if (videoRef.current) {
-            if (videoRef.current.paused) {
-                videoRef.current.play();
-            } else {
-                videoRef.current.pause();
-            }
-        }
-    };
-
     return (
         <section id="showreel" className="py-10 px-4 relative mt-16 md:mt-24">
             <div className="max-w-4xl mx-auto">
@@ -24,35 +13,14 @@ const Showreel: React.FC = () => {
                     <p className="text-xs md:text-sm text-gray-400">A glimpse of my creative journey in motion.</p>
                 </div>
 
-                <div className="relative aspect-video glass-panel rounded-lg overflow-hidden mb-4 border border-white/10 group hover-trigger">
-                    <video 
-                        ref={videoRef}
-                        className="w-full h-full object-cover" 
-                        src="https://res.cloudinary.com/df5rgwdng/video/upload/v1779121920/Day_14_l26n53.mp4" 
-                        title="Showreel" 
-                        controls
-                        playsInline
-                        loop
-                        poster="https://res.cloudinary.com/df5rgwdng/image/upload/v1777381527/Screenshot_2026-04-28_183440_obu1sw.png"
-                        disablePictureInPicture
-                        controlsList="nodownload noplaybackrate"
-                        onPlay={() => setIsPlaying(true)}
-                        onPause={() => setIsPlaying(false)}
-                    >
-                    </video>
-                    
-                    <div 
-                        className="absolute inset-x-0 top-0 h-[75%] cursor-pointer z-10"
-                        onClick={togglePlay}
+                <div className="relative aspect-video glass-panel rounded-lg overflow-hidden mb-4 border border-white/10 bg-black">
+                    <iframe
+                        src={SHOWREEL_EMBED_URL}
+                        title="Showreel"
+                        className="w-full h-full border-0"
+                        allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                        allowFullScreen
                     />
-                    
-                    {!isPlaying && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/40 pointer-events-none transition-opacity duration-300 z-20">
-                            <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center pl-1 shadow-[0_0_30px_rgba(252,182,50,0.5)] transform group-hover:scale-110 transition-transform duration-300">
-                                <Play className="w-8 h-8 text-black fill-current" />
-                            </div>
-                        </div>
-                    )}
                 </div>
 
                 <div className="flex justify-center mt-2">
